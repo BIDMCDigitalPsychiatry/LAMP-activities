@@ -1,7 +1,5 @@
-
-
 import React from "react"
-import { useState, useRef, useEffect, Suspense, Component, ReactNode } from "react"
+import { useState, useEffect } from "react"
 import {
   Icon,
   Typography,
@@ -125,23 +123,11 @@ const useStyles = makeStyles((theme: Theme) =>
     },
     iframeVideo: {
       height: 350,
-      // [theme.breakpoints.down("md")]: {
-      //   height: 250,
-      // }
     }
   })
 )
 
 function LinkRenderer(props: any) {
-  // return (
-  //   (props.href) ?
-  //     ReactPlayer.canPlay(props.href) ? (
-  //       <VideoRenderer url={props.href} />
-  //     ) : (
-  //       <LinkRenderer href={props.href}>{props.children}</LinkRenderer>
-  //     )
-  //     : <>{props.children}</>
-  // );
   if (props.href) {
     return ReactPlayer.canPlay(props.href) ? (
       <VideoRenderer url={props.href} />
@@ -162,6 +148,18 @@ function SanitizedHtml(props: any) {
       dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(props.value) }}
     />
   );
+}
+
+// Use with allowDangerousHtml so raw HTML is sanitized.
+const rawHtmlRenderers = {
+  link: LinkRenderer,
+  html: SanitizedHtml,
+  span: (props) => {
+    return <sub>{props?.children}</sub>;
+  },
+  sup: (props) => {
+    return <sup>{props.children}</sup>;
+  },
 }
 
 function VideoRenderer({ url }: { url: string }) {
@@ -204,7 +202,7 @@ export default function TipNotification({ ...props }) {
     <Container maxWidth={false} className={classes.mainContainer}>
       <Box className={classes.header}>
         <Box width={1} className={classes.headerIcon}>
-          {!!props.icon ? <img src={!!props.icon ? props.icon : undefined} alt={props.title} /> : ""}
+          {!!props.icon ? <img src={props.icon} alt={props.title} /> : ""}
         </Box>
         <Typography variant="caption">{t("Tip")}</Typography>
         <Typography variant="h2">{t(props.title)}</Typography>
@@ -215,13 +213,7 @@ export default function TipNotification({ ...props }) {
             {!!props.images ? <img src={props.images} alt={props.title} /> : ""}
             <Typography variant="body2" color="textSecondary" component="p" className={classes.tipsdetails} >
               {!!props.details ?
-                <ReactMarkdown children={props.details} allowDangerousHtml={true} renderers={{
-                  link: LinkRenderer, html: SanitizedHtml, span: (props) => {
-                    return <sub>{props?.children}</sub>;
-                  }, sup: (props) => {
-                    return <sup>{props.children}</sup>;
-                  }
-                }} />
+                <ReactMarkdown children={props.details} allowDangerousHtml={true} renderers={rawHtmlRenderers} />
                 : ""}
             </Typography>
             <Box mt={4} mb={2}>
@@ -254,7 +246,7 @@ export default function TipNotification({ ...props }) {
 
             {!!props.onComplete ?
               <Box textAlign="center">
-                <Fab variant="extended" color="primary" className={classes.btnyellow} onClick={() => completeMarkingTips()} > {/*  */}
+                <Fab variant="extended" color="primary" className={classes.btnyellow} onClick={() => completeMarkingTips()}>
                   {t("Mark complete")}
                 </Fab>
               </Box>
