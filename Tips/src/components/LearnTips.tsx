@@ -169,13 +169,16 @@ export default function LearnTips({ ...props }) {
     setActivityData(propsData.activity ?? propsData ? propsData : {});
   }, []);
 
-  const completeMarkingTips = (status: string) => {
+  const completeMarkingTips = (statuses: { [index: number]: string }) => {
     // eslint-disable-next-line no-restricted-globals
     parent.postMessage(
       JSON.stringify({
         timestamp: new Date().getTime(),
         static_data: {
-          sentiment: status,
+          sentiments: settings.map((s: any, i: number) => ({
+            tip: s.title,
+            sentiment: statuses[i],
+          })),
         },
         temporal_slices: [],
       }),
@@ -277,7 +280,7 @@ export default function LearnTips({ ...props }) {
             const next = { ...results, [openIndex]: status };
             setResults(next);
             if (settings.length > 0 && Object.keys(next).length === settings.length) {
-              completeMarkingTips(status);
+              completeMarkingTips(next);
             }
           }}
         />
