@@ -151,6 +151,8 @@ export default function LearnTips({ ...props }) {
   const [images, setImages] = useState(null);
   const [settings, setSettings] = useState([]);
   const [activityData, setActivityData] = useState<any>(null);
+  const [results, setResults] = useState<Record<number, string>>({});
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
   const { t } = useTranslation();
 
   useEffect(() => {
@@ -184,7 +186,7 @@ export default function LearnTips({ ...props }) {
   const backToParentTips = () => {
     // eslint-disable-next-line no-restricted-globals 
     /*eslint no-restricted-globals: ["error", "event"]*/
-    parent.postMessage(JSON.stringify({ completed: true }), "*")
+    parent.postMessage(JSON.stringify({ clickBack: true }), "*")
   };
 
   return (
@@ -216,6 +218,7 @@ export default function LearnTips({ ...props }) {
                       className={classes.tipStyle}
                       onClick={() => {
                         setOpenDialog(true);
+                        setOpenIndex(index);
                         setTitle(detail.title);
                         setDetails(detail.text);
                         setImages(detail.image);
@@ -229,7 +232,7 @@ export default function LearnTips({ ...props }) {
                             </Typography>
                           </Grid>
                           <Grid item xs lg className={classes.rightArrow}>
-                            <Icon>chevron_right</Icon>
+                            <Icon>{results[index] !== undefined ? "check_circle" : "chevron_right"}</Icon>
                           </Grid>
                         </Grid>
                       </div>
@@ -270,7 +273,12 @@ export default function LearnTips({ ...props }) {
           images={images}
           onComplete={(status: string) => {
             setOpenDialog(false);
-            completeMarkingTips(status);
+            if (openIndex === null) return;
+            const next = { ...results, [openIndex]: status };
+            setResults(next);
+            if (settings.length > 0 && Object.keys(next).length === settings.length) {
+              completeMarkingTips(status);
+            }
           }}
         />
       </ResponsiveDialog>
