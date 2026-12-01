@@ -2,7 +2,6 @@ name: Build Activities
 on: 
   push:
     branches: [master]
-# Only needs to push the dist branch.
 permissions:
   contents: write
 jobs:
