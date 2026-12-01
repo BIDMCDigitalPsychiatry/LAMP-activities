@@ -18,6 +18,7 @@ import {
 import classnames from "classnames"
 import { useTranslation } from "react-i18next"
 import ReactMarkdown from "react-markdown"
+import DOMPurify from "dompurify"
 import ReactPlayer from "react-player"
 
 const useStyles = makeStyles((theme: Theme) =>
@@ -153,6 +154,16 @@ function LinkRenderer(props: any) {
   return <>{props.children}</>;
 }
 
+// Strip scripts and event handlers from researcher-authored HTML.
+function SanitizedHtml(props: any) {
+  const Tag = props.isBlock ? "div" : "span";
+  return (
+    <Tag
+      dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(props.value) }}
+    />
+  );
+}
+
 function VideoRenderer({ url }: { url: string }) {
   const [videoUrl, setVideoUrl] = useState<string>()
   const classes = useStyles()
@@ -205,7 +216,7 @@ export default function TipNotification({ ...props }) {
             <Typography variant="body2" color="textSecondary" component="p" className={classes.tipsdetails} >
               {!!props.details ?
                 <ReactMarkdown children={props.details} allowDangerousHtml={true} renderers={{
-                  link: LinkRenderer, span: (props) => {
+                  link: LinkRenderer, html: SanitizedHtml, span: (props) => {
                     return <sub>{props?.children}</sub>;
                   }, sup: (props) => {
                     return <sup>{props.children}</sup>;
