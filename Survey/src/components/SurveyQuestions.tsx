@@ -2192,7 +2192,6 @@ const updateResponses = (
   setActiveStep,
   total,
 ) => {
-  console.log("response: " + response.value);
   responses.current[idx] = response;
   if (x.type !== "multiselect") {
     setActiveStep((prev) => prev + 1);
