@@ -505,7 +505,7 @@ function RateAnswer({ checked, onChange, value }) {
 
 function LinkRenderer(data: any) {
   return (
-    <a href={data.href} target="_blank">
+    <a href={data.href} target="_blank" rel="noopener noreferrer">
       {data.children}
     </a>
   );
