@@ -2,6 +2,9 @@ name: Build Activities
 on: 
   push:
     branches: [master]
+# Deploying pushes to the dist branch or the latest tag; nothing else is needed.
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
