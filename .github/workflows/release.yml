@@ -1,10 +1,7 @@
 name: Release
 on:
   release:
-    # Only a published release moves latest. 'created' also fires when a draft is
-    # saved, which moved production without anyone publishing anything.
     types: [published]
-# Deploying pushes to the dist branch or the latest tag; nothing else is needed.
 permissions:
   contents: write
 jobs:

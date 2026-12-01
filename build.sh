@@ -4,11 +4,10 @@
 ALL_ARGS=${*:1} # Join all args as one big string.
 UNIT_LIST=${ALL_ARGS:-*/} # If no args provided, use */ glob instead.
 
-# Build output isn't tracked in git, so create the output folders here.
+# dist/ isn't tracked, so create the output folders.
 mkdir -p dist/in dist/out
 
-# A failed activity used to be skipped silently, leaving its previous build in
-# dist/ to be deployed. Collect failures and fail the run instead.
+# Collect failed activities and fail the run at the end.
 FAILED=()
 
 # All directories with a package.json are treated as build units.

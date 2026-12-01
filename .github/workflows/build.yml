@@ -2,7 +2,7 @@ name: Build Activities
 on: 
   push:
     branches: [master]
-# Deploying pushes to the dist branch or the latest tag; nothing else is needed.
+# Only needs to push the dist branch.
 permissions:
   contents: write
 jobs:
