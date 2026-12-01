@@ -7,3 +7,6 @@ Deployment.md
 AUTH_ISSUES.md
 
 icons/*
+
+# build output; CI deploys it to the dist branch
+/dist/
