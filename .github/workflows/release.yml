@@ -1,7 +1,9 @@
 name: Release
 on:
   release:
-    types: [created]
+    # Only a published release moves latest. 'created' also fires when a draft is
+    # saved, which moved production without anyone publishing anything.
+    types: [published]
 jobs:
   deploy:
     runs-on: ubuntu-latest
