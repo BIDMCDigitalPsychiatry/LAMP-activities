@@ -1,4 +1,4 @@
-#!/bin/bash 
+#!/bin/bash
 
 # Optionally specify which directories only to build.
 ALL_ARGS=${*:1} # Join all args as one big string.
@@ -13,8 +13,8 @@ FAILED=()
 
 # All directories with a package.json are treated as build units.
 for dir in $UNIT_LIST; do (
-	if [ -f $dir/package.json ]; then 
-		cd $dir
+	if [ -f "$dir/package.json" ]; then
+		cd "$dir"
 
 		# Enter the sub-project.
 		name=$(basename "$PWD" | awk '{print tolower($0)}')
@@ -32,7 +32,7 @@ for dir in $UNIT_LIST; do (
 ) || FAILED+=("$dir"); done
 
 # Patch for copying Jewels -> JewelsPro (if it was modified/built).
-if [ -f ./dist/*/jewelspro.html.* ]; then 
+if [ -f ./dist/out/jewelspro.html.b64 ]; then
 	echo "Patching jewels..."
 	cp ./dist/in/jewelspro.html ./dist/in/jewels.html
 	cp ./dist/out/jewelspro.html.b64 ./dist/out/jewels.html.b64
