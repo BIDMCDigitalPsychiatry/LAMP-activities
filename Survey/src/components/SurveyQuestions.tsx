@@ -285,6 +285,11 @@ const useStyles = makeStyles((theme) => ({
   ampm: {
     padding: "10px",
   },
+  questionSlide: {
+    [theme.breakpoints.down("md")]: {
+      paddingBottom: "140px",
+    },
+  },
   questionTrack: {
     fontSize: "14px",
     color: "#2F9D7E",
@@ -298,22 +303,24 @@ const useStyles = makeStyles((theme) => ({
     },
   },
   scrollShadows: {
-    "--bgRGB": "240,240,240",
-    "--bg": "rgba(var(--bgRGB))",
-    "--bgTrans": "rgba(var(--bgRGB),0)",
-    "--shadow": "rgba(139,140,141,0.3)",
+    [theme.breakpoints.down("xs")]: {
+      "--bgRGB": "255,255,255",
+      "--bg": "rgba(var(--bgRGB))",
+      "--bgTrans": "rgba(var(--bgRGB),0)",
+      "--shadow": "rgba(139,140,141,0.3)",
 
-    overflow: "auto",
-    backgroundImage: [
-      "linear-gradient(var(--bg) 30%, var(--bgTrans))",
-      "linear-gradient(var(--bgTrans), var(--bg) 70%)",
-      "radial-gradient(farthest-side at top center, var(--shadow), rgba(0,0,0,0))",
-      "radial-gradient(farthest-side at bottom center, var(--shadow), rgba(0,0,0,0))",
-    ].join(", "),
-    backgroundPosition: "top, bottom, top, bottom",
-    backgroundAttachment: "local, local, scroll, scroll",
-    backgroundSize: "100% 40px, 100% 40px, 100% 14px, 100% 14px",
-    backgroundRepeat: "no-repeat",
+      overflow: "auto",
+      backgroundImage: [
+        "linear-gradient(var(--bg) 30%, var(--bgTrans))",
+        "linear-gradient(var(--bgTrans), var(--bg) 70%)",
+        "radial-gradient(farthest-side at top center, var(--shadow), rgba(0,0,0,0))",
+        "radial-gradient(farthest-side at bottom center, var(--shadow), rgba(0,0,0,0))",
+      ].join(", "),
+      backgroundPosition: "top, bottom, top, bottom",
+      backgroundAttachment: "local, local, scroll, scroll",
+      backgroundSize: "100% 40px, 100% 40px, 100% 14px, 100% 14px",
+      backgroundRepeat: "no-repeat",
+    },
   },
   textAreaControl: {
     width: "100%",
@@ -436,12 +443,6 @@ const useStyles = makeStyles((theme) => ({
     [theme.breakpoints.down("xs")]: {
       textAlign: "left",
       padding: "0 40px",
-      maxHeight: "55%",
-      position: "absolute",
-      overflow: "auto",
-      width: "100%",
-    },
-    [theme.breakpoints.down("sm")]: {
       maxHeight: "55%",
       position: "absolute",
       overflow: "auto",
@@ -2499,7 +2500,7 @@ function Section({
             mountOnEnter
             unmountOnExit
           >
-            <Box>
+            <Box className={classes.questionSlide}>
               {!!slideElements && !!slideElements[index]
                 ? slideElements[index]
                 : null}
