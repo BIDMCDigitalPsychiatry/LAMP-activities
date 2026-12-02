@@ -2117,7 +2117,7 @@ function Question({
     </Grid>
   );
 }
-function Questions({
+function QuestionPage({
   idx,
   settings,
   responses,
@@ -2311,7 +2311,7 @@ function Section({
                 onComplete={onComplete}
               />
             ) : (
-              <Questions
+              <QuestionPage
                 idx={index}
                 x={x}
                 index={idx}
@@ -2474,7 +2474,7 @@ function Section({
                 onComplete={onComplete}
               />
             ) : (
-              <Questions
+              <QuestionPage
                 idx={calcIndex(idx)}
                 x={x}
                 activityId={activityId}
