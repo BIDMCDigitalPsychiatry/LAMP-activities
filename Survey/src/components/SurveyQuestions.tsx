@@ -53,7 +53,7 @@ const GreenCheckbox = withStyles({
     "&$checked": {
       color: "#2F9D7E",
     },
-    "& svg": { fontSize: "28px !important" },
+    "& svg": { fontSize: "1.7rem !important" },
   },
 })((props: CheckboxProps) => <Checkbox color="default" {...props} />);
 
@@ -104,7 +104,7 @@ const useStyles = makeStyles((theme) => ({
     margin: "0 auto",
   },
   checkText: {
-    fontSize: 14,
+    fontSize: "1rem",
     fontWeight: "bold",
     color: "white",
     textAlign: "center",
@@ -129,6 +129,9 @@ const useStyles = makeStyles((theme) => ({
   },
   radioroot: {
     padding: "16px",
+    [theme.breakpoints.down("sm")]: {
+      padding: "12px",
+    },
   },
   mradioroot: {
     padding: "20px",
@@ -192,7 +195,7 @@ const useStyles = makeStyles((theme) => ({
     lineHeight: "38px",
     margin: "5% 5px 0 5px",
     textTransform: "capitalize",
-    fontSize: "16px",
+    fontSize: "1rem",
     color: "rgba(0, 0, 0, 0.75)",
     cursor: "pointer !important",
     [theme.breakpoints.up("md")]: {
@@ -243,18 +246,19 @@ const useStyles = makeStyles((theme) => ({
     color: "#fff",
   },
   toolbardashboard: {
+    position: "relative",
+    "& .MuiIconButton-root": {
+      position: "absolute",
+      left: 10,
+    },
     minHeight: 65,
-    padding: "0 10px",
     "& h5": {
+      padding: "0 3.5rem",
       color: "rgba(0, 0, 0, 0.75)",
       textAlign: "center",
       fontWeight: "600",
-      fontSize: 18,
+      fontSize: "1rem",
       width: "100%",
-      [theme.breakpoints.up("sm")]: {
-        textAlign: "left",
-        margin: "0 55px",
-      },
     },
   },
   slider: {
@@ -272,7 +276,7 @@ const useStyles = makeStyles((theme) => ({
     boxShadow: "0px 10px 15px rgba(0, 0, 0, 0.05)",
     lineHeight: "38px",
     textTransform: "capitalize",
-    fontSize: "16px",
+    fontSize: "1rem",
     cursor: "pointer",
     margin: "5% 5px 0 5px",
     [theme.breakpoints.up("md")]: {
@@ -291,7 +295,7 @@ const useStyles = makeStyles((theme) => ({
     },
   },
   questionTrack: {
-    fontSize: "14px",
+    fontSize: "1rem",
     color: "#2F9D7E",
     fontWeight: "normal",
     margin: "-10px 0 50px 0",
@@ -345,20 +349,16 @@ const useStyles = makeStyles((theme) => ({
     },
     "& h4": {
       color: "#22977B",
-      fontSize: 25,
+      fontSize: "1.3rem",
       fontWeight: 600,
-      [theme.breakpoints.down("sm")]: {
-        fontSize: 16,
-      },
     },
   },
   questionhead: {
-    "& h5": { fontSize: 18, fontWeight: 600 },
+    "& h5": { fontSize: "1.15rem", fontWeight: 600 },
     "& span": {
       marginTop: 15,
-      fontSize: 12,
-      // color: "rgba(0, 0, 0, 0.5)",
-      lineHeight: "16px !important",
+      fontSize: "1rem",
+      lineHeight: "1.4 !important",
     },
   },
   checkP: {
@@ -371,13 +371,13 @@ const useStyles = makeStyles((theme) => ({
     minWidth: 57,
     "& div": { padding: 0, margin: 0 },
     "& p": {
-      fontSize: 40,
+      fontSize: "2.1rem",
       fontWeight: 600,
       color: "rgba(0, 0, 0, 0.75)",
       textAlign: "center",
     },
   },
-  textCaption: { color: "rgba(0, 0, 0, 0.5)", fontSize: 10 },
+  textCaption: { color: "rgba(0, 0, 0, 0.5)", fontSize: "0.75rem" },
   centerBar: { height: 4, background: "#BCEFDD" },
   customTrack: {
     width: 4,
@@ -396,13 +396,13 @@ const useStyles = makeStyles((theme) => ({
     borderRadius: 0,
     "& ul": { padding: 0 },
     "& li": {
-      fontSize: 25,
+      fontSize: "1.3rem",
       maxWidth: 57,
       padding: "0 12px",
     },
   },
   timeWrapper: {
-    fontSize: 25,
+    fontSize: "1.3rem",
     marginTop: 50,
     [theme.breakpoints.up("md")]: {
       justifyContent: "center",
@@ -429,9 +429,9 @@ const useStyles = makeStyles((theme) => ({
       padding: "0.5em 10px",
     },
     "& code": {
-      padding: ".2rem .5rem",
-      margin: "0 .2rem",
-      fontSize: "90%",
+      padding: "0.2rem 0.5rem",
+      margin: "0 0.2rem",
+      fontSize: "0.9em",
       whiteSpace: "noWrap",
       background: "#F1F1F1",
       border: "1px solid #E1E1E1",
@@ -455,7 +455,8 @@ const useStyles = makeStyles((theme) => ({
     },
   },
   radioLabel: {
-    fontSize: 14,
+    fontSize: "0.8rem",
+    margin: "5px 0px",
     color: "rgba(0, 0, 0, 0.5)",
     alignItems: "center !important",
     textAlign: "left",
@@ -466,7 +467,6 @@ const useStyles = makeStyles((theme) => ({
     marginTop: 30,
     [theme.breakpoints.down("xs")]: {
       overflow: "auto",
-      padding: "0px 12px",
     },
   },
   fieldGroup: {
@@ -484,9 +484,20 @@ const useStyles = makeStyles((theme) => ({
       },
     },
   },
-  lightGray: { color: "#999", fontSize: "0.75rem" },
+  lightGray: {
+    color: "#999",
+    fontSize: "0.75rem",
+    marginTop: 2,
+  },
   mxSmall: { margin: "0 6px" },
-  radioLabelText: { lineHeight: "16px" },
+  radioLabelText: {
+    "& p": {
+      margin: "5px 5px",
+      [theme.breakpoints.down("xs")]: {
+        margin: "2px 2px",
+      },
+    },
+  },
 
   mrgBtm: { marginBottom: 15 },
   countlabel: { left: "calc(-50% - -8px)" },
@@ -596,6 +607,7 @@ function RadioOption({ onChange, options, value, ...props }) {
               <Box className={classes.radioLabelText}>
                 <Typography
                   variant="body2"
+                  component="div"
                   style={{
                     color:
                       selectedValue === `${x.value}`
@@ -619,8 +631,8 @@ function RadioOption({ onChange, options, value, ...props }) {
                   />
                 </Typography>
                 <Typography
-                  component="span"
                   variant="caption"
+                  component="div"
                   className={classes.lightGray}
                 >
                   <ReactMarkdown
@@ -937,7 +949,7 @@ const CssTextField = withStyles({
     marginRight: 3,
   },
   input: {
-    fontSize: 25,
+    fontSize: "1.3rem",
     fontWeight: "bold",
     color: "rgba(0, 0, 0, 0.75)",
     width: 44,
