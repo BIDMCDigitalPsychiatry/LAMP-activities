@@ -154,6 +154,7 @@ export default function LearnTips({ ...props }) {
   const [results, setResults] = useState<Record<number, string>>({});
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const { t } = useTranslation();
+  const storageKey = `learnTips:${props.data?.activity?.name ?? props.data?.name ?? "default"}`;
 
   useEffect(() => {
     const propsData = props.data;
@@ -167,18 +168,45 @@ export default function LearnTips({ ...props }) {
     i18n.changeLanguage(langugae);
     setSettings(settingsData);
     setActivityData(propsData.activity ?? propsData ? propsData : {});
+    try {
+      const raw = sessionStorage.getItem(storageKey);
+      if (raw) setResults(JSON.parse(raw));
+    } catch (e) {
+      console.warn("Could not load tip progress:", e);
+    }
   }, []);
 
+  const saveResults = (next: Record<number, string>) => {
+    // eslint-disable-next-line no-restricted-globals
+    try {
+      sessionStorage.setItem(storageKey, JSON.stringify(next));
+    } catch (e) {
+      console.warn("Could not save tip progress:", e);
+    }
+  };
+
+  const clearResults = () => {
+    // eslint-disable-next-line no-restricted-globals
+    try {
+      sessionStorage.removeItem(storageKey);
+    } catch (e) {
+      console.warn("Could not clear tip progress:", e);
+    }
+  };
+
   const completeMarkingTips = (statuses: { [index: number]: string }) => {
+    clearResults();
     // eslint-disable-next-line no-restricted-globals
     parent.postMessage(
       JSON.stringify({
         timestamp: new Date().getTime(),
         static_data: {
           sentiments: settings.map((s: any, i: number) => ({
+            index: i,
             tip: s.title,
             sentiment: statuses[i],
           })),
+          completed: true,
         },
         temporal_slices: [],
       }),
@@ -189,7 +217,32 @@ export default function LearnTips({ ...props }) {
   const backToParentTips = () => {
     // eslint-disable-next-line no-restricted-globals 
     /*eslint no-restricted-globals: ["error", "event"]*/
-    parent.postMessage(JSON.stringify({ clickBack: true }), "*")
+    const completedCount = Object.keys(results).length;
+
+    if (completedCount === 0) {
+      // Navigate back, no tips completed
+      parent.postMessage(JSON.stringify({ clickBack: true }), "*");
+      return;
+    };
+
+    // Some tips done: save them then navigate back
+    parent.postMessage(
+      JSON.stringify({
+        static_data: {
+          sentiments: settings
+            .map((s: any, i: number) => ({
+              index: i,
+              tip: s.title,
+              sentiment: results[i],
+            }))
+            .filter((entry) => entry.sentiment !== undefined),
+          completed: false,
+        },
+        temporal_slices: [],
+        clickBack: true,
+      }),
+      "*"
+    );
   };
 
   return (
@@ -279,8 +332,11 @@ export default function LearnTips({ ...props }) {
             if (openIndex === null) return;
             const next = { ...results, [openIndex]: status };
             setResults(next);
+            saveResults(next);
             if (settings.length > 0 && Object.keys(next).length === settings.length) {
               completeMarkingTips(next);
+            } else {
+              saveResults(next);
             }
           }}
         />
