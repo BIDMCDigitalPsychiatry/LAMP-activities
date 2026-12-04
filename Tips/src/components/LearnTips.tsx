@@ -228,6 +228,7 @@ export default function LearnTips({ ...props }) {
     // Some tips done: save them then navigate back
     parent.postMessage(
       JSON.stringify({
+        timestamp: new Date().getTime(),
         static_data: {
           sentiments: settings
             .map((s: any, i: number) => ({
