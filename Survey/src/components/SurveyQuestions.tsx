@@ -127,6 +127,12 @@ const useStyles = makeStyles((theme) => ({
   snapping: {
     transition: "left 80ms ease-out, box-shadow 150ms",
   },
+  responseStack: {
+    display: "grid",
+    "& > *": {
+      gridArea: "1 / 1",
+    },
+  },
   radioroot: {
     padding: "16px",
     [theme.breakpoints.down("sm")]: {
@@ -262,12 +268,9 @@ const useStyles = makeStyles((theme) => ({
     },
   },
   slider: {
-    width: "95%",
+    width: "calc(100% - 3.3rem)",
     color: "#2F9D7E",
-    [theme.breakpoints.down("xs")]: {
-      width: "82%",
-    },
-    marginTop: "2px",
+    margin: "2px 1.65rem 0",
   },
   btnBack: {
     borderRadius: "40px",
@@ -347,9 +350,12 @@ const useStyles = makeStyles((theme) => ({
     [theme.breakpoints.down("sm")]: {
       marginTop: "20px",
     },
+    "& > span": {
+      fontSize: "0.875rem",
+    },
     "& h4": {
       color: "#22977B",
-      fontSize: "1.3rem",
+      fontSize: "1.2rem",
       fontWeight: 600,
     },
   },
@@ -385,7 +391,12 @@ const useStyles = makeStyles((theme) => ({
     borderRadius: "50%",
     background: "#65DEB4",
   },
-  customThumb: { width: 24, height: 24, marginTop: -10, marginLeft: -10 },
+  customThumb: {
+    width: 24,
+    height: 24,
+    marginTop: -11,
+    marginLeft: -12,
+  },
   noInitialVal: { display: "none" },
   menuPaper: {
     background: "#F5F5F5",
@@ -1220,6 +1231,15 @@ function Rating({ onChange, options, value, ...props }) {
   );
 }
 
+const Text = ({ children }) => (
+  <ReactMarkdown
+    children={String(children)}
+    skipHtml={false}
+    plugins={[gfm, emoji]}
+    renderers={renderers}
+  />
+);
+
 function SmoothSlider({ onChange, options, value }) {
   const classes = useStyles();
   const { t } = useTranslation();
@@ -1254,16 +1274,7 @@ function SmoothSlider({ onChange, options, value }) {
     onChange(parseInt(options[i].value, 10));
   };
 
-  const Text = ({ children }) => (
-    <ReactMarkdown
-      children={String(children)}
-      skipHtml={false}
-      plugins={[gfm, emoji]}
-      renderers={renderers}
-    />
-  );
-
-  const Caption = ({ option }) => (
+  const caption = (option) => (
     <Typography
       variant="caption"
       className={classes.textCaption}
@@ -1321,23 +1332,30 @@ function SmoothSlider({ onChange, options, value }) {
         justify="space-between"
         alignItems="center"
       >
-        <Grid item>
-          <Caption option={options[0]} />
-        </Grid>
-        <Grid item>
-          <Caption option={options[last]} />
-        </Grid>
+        <Grid item>{caption(options[0])}</Grid>
+        <Grid item>{caption(options[last])}</Grid>
       </Grid>
       <Box className={classes.sliderResponse}>
         <Typography variant="caption" display="block" gutterBottom>
           {t("Your response")}
           <span>:</span>
         </Typography>
-        {position !== null && (
-          <Typography variant="h4">
-            <Text>{labelFor(options[nearest(position)])}</Text>
-          </Typography>
-        )}
+        <Box className={classes.responseStack}>
+          {options.map((o, i) => (
+            <Typography
+              key={i}
+              variant="h4"
+              style={{
+                visibility:
+                  position !== null && i === nearest(position)
+                    ? "visible"
+                    : "hidden",
+              }}
+            >
+              <Text>{labelFor(o)}</Text>
+            </Typography>
+          ))}
+        </Box>
       </Box>
     </Box>
   );
