@@ -97,6 +97,10 @@ const useStyles = makeStyles((theme) => ({
     },
   },
 }));
+
+// Favorites aren't implemented in the dashboard yet.
+const SHOW_FAVORITE = false;
+
 export default function Instructions({ ...props }) {
   const classes = useStyles();
   const [noBack] = useState(false);
@@ -155,22 +159,24 @@ export default function Instructions({ ...props }) {
           )}
           <Typography variant="h5" className="">
             {t("Cognitive Test")}
-            <Tooltip
-              title={
-                isFavoriteActive
-                  ? "Tap to remove from Favorite Activities"
-                  : "Tap to add to Favorite Activities"
-              }
-            >
-              <Fab
-                className={`${classes.headerTitleIcon} ${
-                  isFavoriteActive ? "active" : ""
-                }`}
-                onClick={handleFavoriteClick}
+            {SHOW_FAVORITE && (
+              <Tooltip
+                title={
+                  isFavoriteActive
+                    ? "Tap to remove from Favorite Activities"
+                    : "Tap to add to Favorite Activities"
+                }
               >
-                <Icon>star_rounded</Icon>
-              </Fab>
-            </Tooltip>{" "}
+                <Fab
+                  className={`${classes.headerTitleIcon} ${
+                    isFavoriteActive ? "active" : ""
+                  }`}
+                  onClick={handleFavoriteClick}
+                >
+                  <Icon>star_rounded</Icon>
+                </Fab>
+              </Tooltip>
+            )}{" "}
           </Typography>
 
           <IconButton color="default" aria-label="Menu" onClick={reloadPage}>
