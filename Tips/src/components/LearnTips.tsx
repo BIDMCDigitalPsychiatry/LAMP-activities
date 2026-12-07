@@ -333,7 +333,6 @@ export default function LearnTips({ ...props }) {
             if (openIndex === null) return;
             const next = { ...results, [openIndex]: status };
             setResults(next);
-            saveResults(next);
             if (settings.length > 0 && Object.keys(next).length === settings.length) {
               completeMarkingTips(next);
             } else {
