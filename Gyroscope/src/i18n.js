@@ -46,13 +46,13 @@ const resources = {
       START_GAME: "Start Game",
       YES: "Yes",  
       YOU_WON: "You Won",
-      INSTRUCTION : "Move the white dot to the center. The white dot will be visible during your reach. Quickly move your white dot to the target",
-      INSTRUCTION_MOBILE : "Keep the device horizontal before tapping the center circle.",
+      INSTRUCTION : "Move your mouse to the red circle in the center to bring up the ball, then move the ball to the hoop as quickly as you can. Your mouse pointer is hidden during the game.",
+      INSTRUCTION_MOBILE : "Hold your phone flat and tap the red circle in the center. Then tilt the phone to move the ball to the hoop as quickly as you can.",
       PORTRAINT_INSTRUCTION : "Please use Portrait  Orientation",
       MOVE_FASTER : "Move faster",
       MOVE_SLOWER : "Move Slower",
-      GAME_INSTRUCTION : "To find your cursor, try moving your mouse to the center of the screen",
-      GAME_INSTRUCTION_MOBILE : "To find your ball, touch on the center circle"
+      GAME_INSTRUCTION : "Move your mouse to the red circle in the center to bring up the ball",
+      GAME_INSTRUCTION_MOBILE : "Tap the red circle in the center to bring up the ball"
     },
   },
   "es-ES": {
