@@ -35,10 +35,6 @@
   ],
   "include": [
     "src",
-    "node_modules/react-scripts",
-    "images.d.ts"
-  ],
-  // "files": [
-  //   "./src/react-app-env.d.ts"
-  // ]
+    "node_modules/react-scripts"
+  ]
 }
