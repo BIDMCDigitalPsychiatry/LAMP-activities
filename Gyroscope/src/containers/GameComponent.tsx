@@ -460,7 +460,7 @@ export function GameComponent({ ...props }) {
         timestamp: new Date().getTime(),
         duration: new Date().getTime() - time,
         temporal_slices: JSON.parse(JSON.stringify(routes)),
-        static_data: { is_favorite: props?.isFavoriteActive },
+        static_data: { is_favorite: props?.isFavoriteActive, level: props?.adventure },
         ...(props?.forward && { forward: false }),
         clickBack:true,
       }),
@@ -476,7 +476,7 @@ export function GameComponent({ ...props }) {
         timestamp: new Date().getTime(),
         duration: new Date().getTime() - time,
         temporal_slices: JSON.parse(JSON.stringify(routes)),
-        static_data: { is_favorite: props?.isFavoriteActive },
+        static_data: { is_favorite: props?.isFavoriteActive, level: props?.adventure },
         ...(props?.forward && { forward: true }),
       }),
       "*"
@@ -489,7 +489,7 @@ export function GameComponent({ ...props }) {
             timestamp: new Date().getTime(),
             duration: new Date().getTime() - time,
             temporal_slices: JSON.parse(JSON.stringify(routes)),
-            static_data: { is_favorite: props?.isFavoriteActive },
+            static_data: { is_favorite: props?.isFavoriteActive, level: props?.adventure },
             ...(props?.forward && { forward: props?.isForwardButton }),
             done: true,
           })
@@ -537,7 +537,8 @@ export function GameComponent({ ...props }) {
           item: currentCount,
           level: result,
           type: angle,
-          value: null,
+          // Cursor rotation for this trial, in degrees.
+          value: offset,
         };
         setRoutes([...routes, route]);
         if (currentCount + 1 >= 100) {
