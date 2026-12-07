@@ -1,16 +1,17 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { AppBar, Box, Fab, IconButton, Toolbar, Typography, makeStyles } from "@material-ui/core";
 import ArrowBackIcon from "@material-ui/icons/ArrowBack";
 import ArrowForwardIcon from "@material-ui/icons/ArrowForward";
 import RefreshIcon from "@material-ui/icons/Refresh";
 import { useTranslation } from "react-i18next";
 import { isMobile } from "react-device-detect";
-import i18n from "./i18n";
-import DartsGame from "./components/DartsGame";
-import { Input, TrialResult } from "./game/engine";
+import "./i18n";
+import DartsGame, { Mode } from "./components/DartsGame";
 import DartboardArt from "./components/DartboardArt";
+import { InputMode, TrialResult } from "./game/engine";
+import { buildResults, newSession } from "./game/results";
 import { buildSchedule, normalizeSettings } from "./game/settings";
-import { useTilt } from "./game/useTilt";
+import { useMotionSensor } from "./sensors/useMotionSensor";
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -72,75 +73,44 @@ const useStyles = makeStyles((theme) => ({
 
 type Screen = "intro" | "instructions" | "game" | "end";
 
-const average = (values: number[]) =>
-  values.length ? Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) / 10 : null;
-
 export default function App({ data }: { data: any }) {
   const classes = useStyles();
   const { t } = useTranslation();
   const settings = useMemo(() => normalizeSettings(data?.activity?.settings ?? data?.settings), [data]);
   const schedule = useMemo(() => buildSchedule(settings), [settings]);
-  const tilt = useTilt(isMobile);
+  const sensor = useMotionSensor(isMobile, ["orientation"]);
   const [screen, setScreen] = useState<Screen>("intro");
+  // Chosen when the game starts and kept for the whole session.
+  const [mode, setMode] = useState<Mode>("pointer");
   const results = useRef<TrialResult[]>([]);
+  const session = useRef(newSession());
   const startTime = useRef(Date.now());
   const sent = useRef(false);
-  const input: Input = tilt.status === "active" || tilt.status === "waiting" ? "tilt" : "mouse";
 
-  useEffect(() => {
-    i18n.changeLanguage(data?.configuration?.language ?? "en-US");
-  }, [data]);
+  const inputMode = (): InputMode =>
+    mode === "tilt" ? "tilt" : session.current.pointerType ?? (isMobile ? "touch" : "mouse");
 
   const send = (fields: object, exited: boolean) => {
     if (sent.current) return;
     sent.current = true;
-    const list = results.current;
-    const hits = list.filter((r) => r.type).length;
-    const hitRate = list.length ? Math.round((hits / list.length) * 100) : 0;
-    window.parent.postMessage(
-      JSON.stringify({
-        timestamp: Date.now(),
-        duration: Date.now() - startTime.current,
-        static_data: {
-          task_version: 2,
-          input,
-          settings,
-          ...(settings.level ? { level: settings.level } : {}),
-          total_trials: schedule.length,
-          trials_completed: list.length,
-          hits,
-          hit_rate: hitRate,
-          mean_abs_error: average(list.map((r) => Math.abs(r.value))),
-          blocks: settings.blocks.map((b, i) => {
-            const rs = list.filter((r) => r.level === i + 1);
-            return {
-              name: b.name,
-              trials_completed: rs.length,
-              hits: rs.filter((r) => r.type).length,
-              mean_error: average(rs.map((r) => r.value)),
-              mean_abs_error: average(rs.map((r) => Math.abs(r.value))),
-            };
-          }),
-          // Fields every LAMP activity reports.
-          correct_answers: hits,
-          wrong_answers: list.length - hits,
-          total_questions: list.length,
-          score: hitRate,
-          point: hits,
-        },
-        temporal_slices: [...list, ...(exited ? [{ type: "manual_exit", value: true }] : [])],
-        ...fields,
-      }),
-      "*"
-    );
+    const payload = buildResults({
+      results: results.current,
+      settings,
+      schedule,
+      input: inputMode(),
+      session: session.current,
+      sensorStats: mode === "tilt" ? sensor.source.stats("orientation") : null,
+      timestamp: Date.now(),
+      duration: Date.now() - startTime.current,
+      exited,
+      fields,
+    });
+    window.parent.postMessage(JSON.stringify(payload), "*");
   };
 
-  const instruction =
-    input === "tilt" || tilt.status === "needs-permission"
-      ? t("INSTRUCTION_MOBILE")
-      : isMobile
-      ? t("INSTRUCTION_TOUCH")
-      : t("INSTRUCTION");
+  const tiltAvailable = isMobile && sensor.status !== "unavailable";
+  const sensorReady = sensor.status === "streaming";
+  const instruction = tiltAvailable ? t("INSTRUCTION_MOBILE") : isMobile ? t("INSTRUCTION_TOUCH") : t("INSTRUCTION");
 
   return (
     <div className={classes.root}>
@@ -177,13 +147,22 @@ export default function App({ data }: { data: any }) {
       {screen === "instructions" && (
         <Box className={classes.page}>
           <p>{instruction}</p>
-          {isMobile && tilt.status === "unavailable" && <p className={classes.note}>{t("MOTION_UNAVAILABLE")}</p>}
-          {tilt.status === "needs-permission" ? (
-            <Fab variant="extended" className={classes.button} onClick={tilt.requestPermission}>
+          {isMobile && sensor.status === "unavailable" && <p className={classes.note}>{t("MOTION_UNAVAILABLE")}</p>}
+          {sensor.status === "needs-permission" ? (
+            <Fab variant="extended" className={classes.button} onClick={sensor.requestPermission}>
               <Typography variant="h6">{t("PERMISSION")}</Typography>
             </Fab>
+          ) : tiltAvailable && !sensorReady ? (
+            <p className={classes.note}>{t("WAITING_FOR_SENSOR")}</p>
           ) : (
-            <Fab variant="extended" className={classes.button} onClick={() => setScreen("game")}>
+            <Fab
+              variant="extended"
+              className={classes.button}
+              onClick={() => {
+                setMode(tiltAvailable ? "tilt" : "pointer");
+                setScreen("game");
+              }}
+            >
               <Typography variant="h6">{t("START_GAME")}</Typography>
             </Fab>
           )}
@@ -194,8 +173,10 @@ export default function App({ data }: { data: any }) {
         <DartsGame
           settings={settings}
           schedule={schedule}
-          input={input}
-          tilt={tilt.reading}
+          mode={mode}
+          sensor={mode === "tilt" ? sensor.source : null}
+          sensorStatus={sensor.status}
+          session={session}
           onTrial={(r) => results.current.push(r)}
           onDone={() => {
             send({ done: true }, false);

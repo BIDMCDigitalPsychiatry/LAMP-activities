@@ -5,7 +5,7 @@ export interface Point {
   y: number;
 }
 
-const RAD = Math.PI / 180;
+export const RAD = Math.PI / 180;
 
 export const distance = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y);
 
@@ -30,19 +30,23 @@ export function rotateAround(origin: Point, p: Point, angle: number): Point {
   return { x: origin.x + dx * c + dy * s, y: origin.y - dx * s + dy * c };
 }
 
-// Where the segment p0 -> p1 first reaches distance r from origin.
-export function crossing(origin: Point, p0: Point, p1: Point, r: number): Point {
+// How far along p0 -> p1 (0 to 1) the segment first reaches distance r from origin.
+export function crossingFraction(origin: Point, p0: Point, p1: Point, r: number): number {
   const fx = p0.x - origin.x;
   const fy = p0.y - origin.y;
   const dx = p1.x - p0.x;
   const dy = p1.y - p0.y;
   const a = dx * dx + dy * dy;
-  if (a === 0) return p1;
+  if (a === 0) return 1;
   const b = 2 * (fx * dx + fy * dy);
   const c = fx * fx + fy * fy - r * r;
   const disc = b * b - 4 * a * c;
-  if (disc < 0) return p1;
-  const t = (-b + Math.sqrt(disc)) / (2 * a);
-  const k = Math.min(1, Math.max(0, t));
-  return { x: p0.x + dx * k, y: p0.y + dy * k };
+  if (disc < 0) return 1;
+  return Math.min(1, Math.max(0, (-b + Math.sqrt(disc)) / (2 * a)));
+}
+
+// Where the segment p0 -> p1 first reaches distance r from origin.
+export function crossing(origin: Point, p0: Point, p1: Point, r: number): Point {
+  const k = crossingFraction(origin, p0, p1, r);
+  return { x: p0.x + (p1.x - p0.x) * k, y: p0.y + (p1.y - p0.y) * k };
 }

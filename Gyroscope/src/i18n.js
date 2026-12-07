@@ -80,6 +80,11 @@ const resources = {
       FIND_START_MOBILE: "The ring shows how far you are from the blue circle. Tilt so the ring shrinks, or tap the screen to re-center.",
       MOVE_FASTER: "Move faster",
       NICE_WORK: "Nice work!",
+      WAITING_FOR_SENSOR: "Waiting for the motion sensor…",
+      PAUSED: "Paused",
+      PAUSED_HIDDEN: "The game paused while the screen was off or another app was open. The throw you were on will be repeated.",
+      PAUSED_SENSOR: "The motion sensor stopped sending readings. Hold your phone still for a moment.",
+      CONTINUE: "Continue",
     },
   },
   "es-ES": {
