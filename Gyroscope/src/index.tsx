@@ -8,8 +8,7 @@
 import "bootstrap/dist/css/bootstrap.min.css";
 import * as React from "react";
 import { createRoot } from "react-dom/client";
-import Instructions from "./containers/Instructions";
-import "material-icons";
+import App from "./App";
 
 let root: ReturnType<typeof createRoot> | null = null;
 
@@ -25,7 +24,7 @@ window.addEventListener(
       }
     }
     if (root) {
-      root.render(<Instructions data={e.data} />);
+      root.render(<App data={e.data} />);
     }
   },
   false
