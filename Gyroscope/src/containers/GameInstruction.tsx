@@ -132,7 +132,7 @@ export default function Instructions({ ...props }) {
 
       {view === "start game" && (
         <GameComponent
-          adventure="Medium"
+          adventure={props.level}
           setView={setView}
           clickBack={props.clickBack}
           language={i18n.language}
