@@ -179,6 +179,7 @@ i18n
       escapeValue: false,
     },
     keySeparator: false,
+    fallbackLng: "en-US",
     resources,
   });
 
