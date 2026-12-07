@@ -7,21 +7,26 @@
  */
 import "bootstrap/dist/css/bootstrap.min.css";
 import * as React from "react";
-import * as ReactDOM from "react-dom";
-import { AppContainer } from "react-hot-loader";
+import { createRoot } from "react-dom/client";
 import Instructions from "./containers/Instructions";
 import "material-icons";
-// const eventMethod = !!window.addEventListener ? "addEventListener" : "attachEvent"
-// const eventer = window[eventMethod]
-// const messageEvent = eventMethod === "attachEvent" ? "onmessage" : "message"
-// eventer(
-//     messageEvent, (e : any) => {
-ReactDOM.render(
-  <AppContainer>
-    <Instructions data={{}} />
-  </AppContainer>,
-  document.getElementById("root")
+
+let root: ReturnType<typeof createRoot> | null = null;
+
+// Render once the dashboard sends the activity settings.
+window.addEventListener(
+  "message",
+  (e: any) => {
+    if (!e.data || typeof e.data !== "object" || !e.data.configuration) return;
+    if (!root) {
+      const rootElement = document.getElementById("root");
+      if (rootElement) {
+        root = createRoot(rootElement);
+      }
+    }
+    if (root) {
+      root.render(<Instructions data={e.data} />);
+    }
+  },
+  false
 );
-//     },
-//     false
-// )
