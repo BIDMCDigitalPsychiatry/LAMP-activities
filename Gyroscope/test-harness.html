@@ -5,7 +5,7 @@
   <title>Gyroscope Test Harness</title>
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f0f0f0; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f0f0f0; display: flex; flex-direction: column; height: 100vh; }
     #controls { background: #333; color: #fff; font-size: 14px; }
     #controls .row { padding: 8px 16px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     #controls .row-harness { border-bottom: 1px solid #444; }
@@ -17,7 +17,12 @@
     #controls select { padding: 5px 8px; border-radius: 4px; border: 1px solid #555; background: #444; color: #fff; font-size: 13px; }
     #controls label { font-size: 12px; color: #aaa; }
     #controls .note { font-size: 12px; color: #888; }
-    #main { display: flex; height: calc(100vh - 80px); }
+    #main { display: flex; flex: 1; min-height: 0; }
+    #controls .btn-preset { background: #444; color: #fff; }
+    #controls .btn-preset.active { background: #359FFE; }
+    #controls details { width: 100%; }
+    #controls summary { cursor: pointer; font-size: 12px; color: #aaa; }
+    #blocks-json { width: 100%; height: 140px; margin-top: 6px; background: #1e1e1e; color: #d4d4d4; border: 1px solid #555; border-radius: 4px; font: 12px "SF Mono", monospace; }
     #game-panel { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; overflow: auto; }
     #game-panel iframe { width: 100%; height: 100%; border: none; }
 
@@ -96,13 +101,12 @@
       <button class="btn-clear" onclick="clearData()">Clear</button>
     </div>
     <div class="row row-activity">
-      <label>Level:
-        <select id="level-select">
-          <option value="Easy" selected>Easy</option>
-          <option value="Medium">Medium</option>
-          <option value="Hard">Hard</option>
-        </select>
-      </label>
+      <label>Preset:</label>
+      <button class="btn-preset" data-preset="adaptation">Adaptation</button>
+      <button class="btn-preset" data-preset="correction">Correction</button>
+      <button class="btn-preset" data-preset="Easy">Current: Easy</button>
+      <button class="btn-preset" data-preset="Medium">Current: Medium</button>
+      <button class="btn-preset" data-preset="Hard">Current: Hard</button>
       <label>Language:
         <select id="lang-select">
           <option value="da-DK">da-DK</option>
@@ -117,8 +121,13 @@
           <option value="zh-HK">zh-HK</option>
         </select>
       </label>
+      <label><input type="checkbox" id="record-paths"> Record paths</label>
       <button class="btn-send" onclick="sendConfig()">Send Config</button>
       <span class="note">Device preview only changes the size; tilt controls need a real phone.</span>
+      <details>
+        <summary>Settings sent to the activity (editable JSON)</summary>
+        <textarea id="blocks-json" spellcheck="false"></textarea>
+      </details>
     </div>
   </div>
   <div id="main">
@@ -153,18 +162,49 @@
     //
     // The activity reads config from:
     //   - e.data.configuration.language
-    //   - e.data.activity.settings.level ("Easy" | "Medium" | "Hard")
-    //   - e.data.is_favorite, e.data.forward
+    //   - e.data.activity.settings: blocks[], tilt_sensitivity, hold_time_ms,
+    //     max_movement_time_ms, record_paths; or the legacy level
+    //   - e.data.noBack, e.data.forward
     //
     // The activity posts results with:
-    //   - static_data.level
-    //   - temporal_slices[]: one per trial (item, value = rotation in
-    //     degrees, level = hit, type = angular error in radians, duration)
+    //   - static_data: task_version, input, settings, summary scores
+    //   - temporal_slices[]: one per trial (item, level = block, type = hit,
+    //     value = angular error in degrees, target_angle, rotation, feedback,
+    //     reaction_time, movement_time, duration, path)
     //   - done, forward, clickBack
     // See DATA_DICTIONARY.md for the full payload.
     // =================================================================
 
     var lastResult = null;
+
+    // Keep in sync with PRESETS in src/game/settings.ts.
+    function block(b) {
+      return Object.assign({ name: '', trials: 20, rotation_mode: 'none', rotation: 0, rotations: [],
+        repeats: 1, targets: 4, target_angle: 90, feedback: 'online' }, b);
+    }
+    var PRESETS = {
+      adaptation: [
+        block({ name: 'Baseline', trials: 20 }),
+        block({ name: 'Rotation', trials: 60, rotation_mode: 'fixed', rotation: 30 }),
+        block({ name: 'Washout', trials: 20, feedback: 'none' })
+      ],
+      correction: [
+        block({ name: 'Baseline', trials: 20 }),
+        block({ name: 'Perturbation', trials: 80, rotation_mode: 'interleaved', rotations: [15, -15, 30, -30], repeats: 10 })
+      ]
+    };
+
+    function applyPreset(name) {
+      var settings = PRESETS[name] ? { blocks: PRESETS[name] } : { level: name };
+      document.getElementById('blocks-json').value = JSON.stringify(settings, null, 2);
+      document.querySelectorAll('.btn-preset').forEach(function(b) {
+        b.classList.toggle('active', b.getAttribute('data-preset') === name);
+      });
+    }
+    document.querySelectorAll('.btn-preset').forEach(function(b) {
+      b.addEventListener('click', function() { applyPreset(b.getAttribute('data-preset')); sendConfig(); });
+    });
+    applyPreset('adaptation');
 
     // --- Iframe / PostMessage -----------------------------------------
     function getIframe() {
@@ -173,21 +213,22 @@
 
     function sendConfig() {
       var lang = document.getElementById('lang-select').value;
-      var level = document.getElementById('level-select').value;
+      var settings;
+      try {
+        settings = JSON.parse(document.getElementById('blocks-json').value);
+      } catch (err) {
+        log('Settings JSON is invalid: ' + err.message);
+        return;
+      }
+      settings.record_paths = document.getElementById('record-paths').checked;
       var config = {
         configuration: { language: lang },
-        activity: {
-          id: 'harness-gyroscope',
-          name: 'Gyroscope',
-          spec: 'lamp.gyroscope',
-          settings: { level: level }
-        },
+        activity: { id: 'harness-gyroscope', name: 'Gyroscope', spec: 'lamp.gyroscope', settings: settings },
         noBack: false,
-        forward: false,
-        is_favorite: false
+        forward: false
       };
       getIframe().contentWindow.postMessage(config, '*');
-      log('Sent config: level=' + level + ', lang=' + lang);
+      log('Sent config: lang=' + lang + ', ' + JSON.stringify(settings).substring(0, 120));
     }
 
     function reloadActivity() {
@@ -224,73 +265,63 @@
     document.getElementById('port-select').addEventListener('change', reloadActivity);
 
     // --- Scores Tab ---------------------------------------------------
-    function toDegrees(rad) {
-      return rad * 180 / Math.PI;
+    function fmt(v, unit) {
+      return v === null || v === undefined ? null : v + (unit || '');
     }
 
     function summarize(trials) {
-      var hits = trials.filter(function(t) { return t.level === true; }).length;
-      var errors = trials.map(function(t) { return toDegrees(t.type || 0); });
-      var meanAbs = errors.length ? errors.reduce(function(a, b) { return a + Math.abs(b); }, 0) / errors.length : null;
-      var meanSigned = errors.length ? errors.reduce(function(a, b) { return a + b; }, 0) / errors.length : null;
+      var hits = trials.filter(function(t) { return t.type === true; }).length;
+      var errors = trials.map(function(t) { return t.value; });
+      var mean = function(a) { return a.length ? Math.round(a.reduce(function(x, y) { return x + y; }, 0) / a.length * 10) / 10 : null; };
       return {
         n: trials.length,
         hits: hits,
         hitRate: trials.length ? Math.round(hits / trials.length * 100) + '%' : null,
-        meanAbs: meanAbs === null ? null : meanAbs.toFixed(1) + '°',
-        meanSigned: meanSigned === null ? null : meanSigned.toFixed(1) + '°'
+        meanError: fmt(mean(errors), '\u00b0'),
+        meanAbs: fmt(mean(errors.map(Math.abs)), '\u00b0'),
+        rt: fmt(mean(trials.map(function(t) { return t.reaction_time; })), ' ms'),
+        mt: fmt(mean(trials.map(function(t) { return t.movement_time; })), ' ms')
       };
     }
 
     function renderScoresTab(data) {
       var s = data.static_data || {};
-      var slices = data.temporal_slices || [];
-      var trials = slices.filter(function(t) { return t.type !== 'manual_exit'; });
-      var unrotated = trials.filter(function(t) { return !t.value; });
-      var rotated = trials.filter(function(t) { return !!t.value; });
+      var trials = (data.temporal_slices || []).filter(function(t) { return t.type !== 'manual_exit'; });
       var all = summarize(trials);
-      var u = summarize(unrotated);
-      var r = summarize(rotated);
       var html = '';
 
       html += sectionTitle('Game Info');
       html += '<div class="score-grid">';
-      html += scoreCard('Level', s.level, true);
-      html += scoreCard('Trials', all.n + ' / 100', true);
+      html += scoreCard('Task Version', s.task_version, false);
+      html += scoreCard('Input', s.input, false);
+      html += scoreCard('Trials', (s.trials_completed || 0) + ' / ' + s.total_trials, true);
+      html += scoreCard('Hit Rate', all.hitRate, true);
       html += scoreCard('Done', data.done ? 'Yes' : 'No', false);
       html += scoreCard('Exited Early', data.clickBack ? 'Yes' : 'No', false);
       html += '</div>';
 
-      html += sectionTitle('Unrotated Trials');
-      html += '<div class="score-grid">';
-      html += scoreCard('Hits', u.hits + ' / ' + u.n, true);
-      html += scoreCard('Hit Rate', u.hitRate, true);
-      html += scoreCard('Mean |Error|', u.meanAbs, false);
-      html += scoreCard('Mean Error', u.meanSigned, false);
-      html += '</div>';
-
-      html += sectionTitle('Rotated Trials');
-      html += '<div class="score-grid">';
-      html += scoreCard('Hits', r.hits + ' / ' + r.n, true);
-      html += scoreCard('Hit Rate', r.hitRate, true);
-      html += scoreCard('Mean |Error|', r.meanAbs, false);
-      html += scoreCard('Mean Error', r.meanSigned, false);
-      html += '</div>';
+      var blocks = (s.settings && s.settings.blocks) || [];
+      blocks.forEach(function(b, i) {
+        var sum = summarize(trials.filter(function(t) { return t.level === i + 1; }));
+        var rotation = b.rotation_mode === 'fixed' ? b.rotation + '\u00b0' : b.rotation_mode === 'interleaved' ? 'mixed' : '0\u00b0';
+        html += sectionTitle('Block ' + (i + 1) + ': ' + b.name + ' (' + rotation + ', ' + b.feedback + ')');
+        html += '<div class="score-grid">';
+        html += scoreCard('Hits', sum.hits + ' / ' + sum.n, true);
+        html += scoreCard('Mean Error', sum.meanError, true);
+        html += scoreCard('Mean |Error|', sum.meanAbs, false);
+        html += scoreCard('RT / MT', (sum.rt || '\u2014') + ' / ' + (sum.mt || '\u2014'), false);
+        html += '</div>';
+      });
 
       var byRotation = {};
-      trials.forEach(function(t) {
-        var key = t.value === null || t.value === undefined ? 'null' : String(t.value);
-        (byRotation[key] = byRotation[key] || []).push(t);
-      });
-      var keys = Object.keys(byRotation).sort(function(a, b) { return Number(a) - Number(b); });
+      trials.forEach(function(t) { (byRotation[t.rotation] = byRotation[t.rotation] || []).push(t); });
       html += sectionTitle('By Rotation');
       html += '<table class="data"><thead><tr><th>Rotation</th><th>Trials</th><th>Hits</th><th>Mean Error</th></tr></thead><tbody>';
-      keys.forEach(function(k) {
+      Object.keys(byRotation).sort(function(a, b) { return a - b; }).forEach(function(k) {
         var sum = summarize(byRotation[k]);
-        html += '<tr><td style="color:#4fc3f7">' + (k === 'null' ? '—' : k + '°') + '</td><td>' + sum.n + '</td><td>' + sum.hits + '</td><td>' + sum.meanSigned + '</td></tr>';
+        html += '<tr><td style="color:#4fc3f7">' + k + '\u00b0</td><td>' + sum.n + '</td><td>' + sum.hits + '</td><td>' + sum.meanError + '</td></tr>';
       });
       html += '</tbody></table>';
-
       document.getElementById('tab-scores').innerHTML = html;
     }
 
@@ -301,18 +332,21 @@
         document.getElementById('tab-slices').innerHTML = '<div class="no-data">No trials</div>';
         return;
       }
-      var html = '<table class="data"><thead><tr><th>Trial</th><th>Rotation</th><th>Hit</th><th>Error</th><th>Duration</th></tr></thead><tbody>';
+      var html = '<table class="data"><thead><tr><th>#</th><th>Block</th><th>Target</th><th>Rot.</th><th>Hit</th><th>Error</th><th>RT</th><th>MT</th></tr></thead><tbody>';
       slices.forEach(function(t) {
         if (t.type === 'manual_exit') {
-          html += '<tr style="color:#666"><td colspan="5">Exit (value: ' + t.value + ')</td></tr>';
+          html += '<tr style="color:#666"><td colspan="8">Exit</td></tr>';
           return;
         }
         html += '<tr>' +
           '<td style="color:#4fc3f7; font-weight:700">' + t.item + '</td>' +
-          '<td>' + (t.value === null || t.value === undefined ? '—' : t.value + '°') + '</td>' +
-          '<td style="color:' + (t.level ? '#4caf50' : '#e57373') + '">' + (t.level ? 'Yes' : 'No') + '</td>' +
-          '<td>' + toDegrees(t.type || 0).toFixed(1) + '°</td>' +
-          '<td>' + t.duration + 'ms</td>' +
+          '<td>' + t.level + '</td>' +
+          '<td>' + t.target_angle + '\u00b0</td>' +
+          '<td>' + t.rotation + '\u00b0</td>' +
+          '<td style="color:' + (t.type ? '#4caf50' : '#e57373') + '">' + (t.type ? 'Yes' : 'No') + '</td>' +
+          '<td>' + t.value + '\u00b0</td>' +
+          '<td>' + t.reaction_time + '</td>' +
+          '<td>' + t.movement_time + '</td>' +
           '</tr>';
       });
       html += '</tbody></table>';
