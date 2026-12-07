@@ -23,7 +23,10 @@ export interface GameSettings {
   blocks: Block[];
   tilt_sensitivity: number;
   hold_time_ms: number;
+  // Throws slower than this show "Move faster". Touch and pen use the mouse value.
   max_movement_time_ms: { mouse: number; tilt: number };
+  // A throw that hasn't reached the board this long after it appears times out.
+  max_trial_ms: number;
   record_paths: boolean;
   // Set when the blocks came from the legacy Easy/Medium/Hard setting.
   level?: Level;
@@ -37,6 +40,7 @@ export interface Trial {
 }
 
 const TARGET_COUNTS = [1, 2, 4, 8];
+export const LIMITS = { blocks: 20, totalTrials: 2000, rotations: 16, name: 100 };
 const LEVEL_ROTATIONS: Record<Level, number[]> = {
   Easy: [15, -15],
   Medium: [15, -15, 30, -30],
@@ -91,7 +95,9 @@ export function legacyBlocks(level: Level): Block[] {
   ];
 }
 
+// Blank values, as settings forms send for a cleared field, use the default.
 const num = (v: any, fallback: number, min: number, max: number) => {
+  if (v === null || v === undefined || v === "" || typeof v === "boolean") return fallback;
   const n = Number(v);
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
 };
@@ -101,10 +107,14 @@ const oneOf = <T,>(v: any, options: readonly T[], fallback: T): T =>
 export function normalizeBlock(raw: any, index: number): Block {
   const b = raw && typeof raw === "object" ? raw : {};
   const rotations = Array.isArray(b.rotations)
-    ? b.rotations.map(Number).filter((n: number) => Number.isFinite(n) && Math.abs(n) <= 90)
+    ? b.rotations
+        .filter((v: any) => v !== null && v !== "" && typeof v !== "boolean")
+        .map(Number)
+        .filter((n: number) => Number.isFinite(n) && Math.abs(n) <= 90)
+        .slice(0, LIMITS.rotations)
     : [];
   return {
-    name: typeof b.name === "string" && b.name ? b.name : `Block ${index + 1}`,
+    name: typeof b.name === "string" && b.name ? b.name.slice(0, LIMITS.name) : `Block ${index + 1}`,
     trials: Math.round(num(b.trials, 20, 1, 500)),
     rotation_mode: oneOf(b.rotation_mode, ["none", "fixed", "interleaved"] as const, "none"),
     rotation: num(b.rotation, 0, -90, 90),
@@ -121,16 +131,23 @@ export function normalizeSettings(raw: any): GameSettings {
   const level = oneOf(s.level, ["Easy", "Medium", "Hard"] as const, undefined);
   const hasBlocks = Array.isArray(s.blocks) && s.blocks.length > 0;
   const mt = s.max_movement_time_ms ?? {};
+  let remaining = LIMITS.totalTrials;
+  const blocks = (hasBlocks ? s.blocks.slice(0, LIMITS.blocks).map(normalizeBlock) : legacyBlocks(level ?? "Easy"))
+    .map((b: Block) => {
+      const trials = Math.min(b.trials, remaining);
+      remaining -= trials;
+      return { ...b, trials };
+    })
+    .filter((b: Block) => b.trials > 0);
   return {
-    blocks: hasBlocks
-      ? s.blocks.map(normalizeBlock)
-      : legacyBlocks(level ?? "Easy"),
+    blocks,
     tilt_sensitivity: num(s.tilt_sensitivity, 1, 0.25, 4),
     hold_time_ms: num(s.hold_time_ms, 500, 0, 3000),
     max_movement_time_ms: {
       mouse: num(mt.mouse, 600, 100, 10000),
       tilt: num(mt.tilt, 1500, 100, 10000),
     },
+    max_trial_ms: num(s.max_trial_ms, 5000, 1000, 60000),
     record_paths: s.record_paths === true,
     ...(!hasBlocks ? { level: level ?? "Easy" } : {}),
   };
@@ -154,7 +171,11 @@ export function targetAngles(b: Block): number[] {
 export function blockRotations(b: Block, random: () => number = Math.random): number[] {
   if (b.rotation_mode === "fixed") return Array(b.trials).fill(b.rotation);
   if (b.rotation_mode !== "interleaved") return Array(b.trials).fill(0);
-  const rotated = b.rotations.flatMap((r) => Array(b.repeats).fill(r)).slice(0, b.trials);
+  // Round-robin, so every angle is used about equally if they don't all fit.
+  const rotated: number[] = [];
+  for (let r = 0; r < b.repeats && rotated.length < b.trials; r++) {
+    for (const angle of b.rotations) if (rotated.length < b.trials) rotated.push(angle);
+  }
   const unrotated = Array(b.trials - rotated.length).fill(0);
   return shuffle([...rotated, ...unrotated], random);
 }

@@ -1,5 +1,6 @@
 import { expect, test } from "@jest/globals";
 import {
+  LIMITS,
   PRESETS,
   buildSchedule,
   legacyBlocks,
@@ -7,8 +8,47 @@ import {
   targetAngles,
 } from "./settings";
 
-const count = (values: number[]) =>
-  values.reduce((acc: Record<string, number>, v) => ((acc[v] = (acc[v] || 0) + 1), acc), {});
+const count = (values: number[]) => {
+  const acc: Record<string, number> = {};
+  for (const v of values) acc[v] = (acc[v] || 0) + 1;
+  return acc;
+};
+
+test("blank values use the defaults instead of the minimum", () => {
+  const s = normalizeSettings({
+    tilt_sensitivity: null,
+    hold_time_ms: "",
+    max_trial_ms: false,
+    max_movement_time_ms: { mouse: null },
+    blocks: [{ trials: null, target_angle: "", repeats: "", rotations: [null, "", 15] }],
+  });
+  expect(s).toMatchObject({ tilt_sensitivity: 1, hold_time_ms: 500, max_trial_ms: 5000, max_movement_time_ms: { mouse: 600 } });
+  expect(s.blocks[0]).toMatchObject({ trials: 20, target_angle: 90, repeats: 1, rotations: [15] });
+});
+
+test("sizes are capped", () => {
+  const s = normalizeSettings({
+    blocks: Array.from({ length: 30 }, () => ({ trials: 500, name: "x".repeat(500), rotations: Array(40).fill(10) })),
+  });
+  expect(s.blocks.length).toBeLessThanOrEqual(LIMITS.blocks);
+  expect(s.blocks.reduce((a, b) => a + b.trials, 0)).toBe(LIMITS.totalTrials);
+  expect(s.blocks[0].name).toHaveLength(LIMITS.name);
+  expect(s.blocks[0].rotations).toHaveLength(LIMITS.rotations);
+});
+
+test("interleaved rotations stay balanced when they don't all fit", () => {
+  const s = normalizeSettings({
+    blocks: [{ trials: 20, rotation_mode: "interleaved", rotations: [15, -15, 30, -30], repeats: 10 }],
+  });
+  expect(count(buildSchedule(s).map((t) => t.rotation))).toEqual({ "15": 5, "-15": 5, "30": 5, "-30": 5 });
+});
+
+test("Easy and Medium legacy levels use their own angles", () => {
+  const rotated = (level: string) =>
+    count(buildSchedule(normalizeSettings({ level })).filter((t) => t.block === 1).map((t) => t.rotation));
+  expect(rotated("Easy")).toEqual({ "0": 40, "15": 5, "-15": 5 });
+  expect(rotated("Medium")).toEqual({ "0": 30, "15": 5, "-15": 5, "30": 5, "-30": 5 });
+});
 
 test("a legacy level becomes the original two-block design", () => {
   const s = normalizeSettings({ level: "Hard" });
