@@ -482,13 +482,13 @@ export function GameComponent({ ...props }) {
       "*"
     );
   };
-  const sentResult = () => {
+  const sentResult = (trialRoutes = routes) => {
     parent.postMessage(
-      routes.length > 0
+      trialRoutes.length > 0
         ? JSON.stringify({
             timestamp: new Date().getTime(),
             duration: new Date().getTime() - time,
-            temporal_slices: JSON.parse(JSON.stringify(routes)),
+            temporal_slices: JSON.parse(JSON.stringify(trialRoutes)),
             static_data: { is_favorite: props?.isFavoriteActive, level: props?.adventure },
             ...(props?.forward && { forward: props?.isForwardButton }),
             done: true,
@@ -540,9 +540,10 @@ export function GameComponent({ ...props }) {
           // Cursor rotation for this trial, in degrees.
           value: offset,
         };
-        setRoutes([...routes, route]);
+        const nextRoutes = [...routes, route];
+        setRoutes(nextRoutes);
         if (currentCount + 1 >= 100) {
-          sentResult();
+          sentResult(nextRoutes);
         } else setCurrentCount(currentCount + 1);
       }, 100);
     }
