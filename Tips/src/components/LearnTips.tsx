@@ -151,7 +151,10 @@ export default function LearnTips({ ...props }) {
   const [images, setImages] = useState(null);
   const [settings, setSettings] = useState([]);
   const [activityData, setActivityData] = useState<any>(null);
+  const [results, setResults] = useState<Record<number, string>>({});
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
   const { t } = useTranslation();
+  const storageKey = `learnTips:${props.data?.activity?.name ?? props.data?.name ?? "default"}`;
 
   useEffect(() => {
     const propsData = props.data;
@@ -165,15 +168,45 @@ export default function LearnTips({ ...props }) {
     i18n.changeLanguage(langugae);
     setSettings(settingsData);
     setActivityData(propsData.activity ?? propsData ? propsData : {});
+    try {
+      const raw = sessionStorage.getItem(storageKey);
+      if (raw) setResults(JSON.parse(raw));
+    } catch (e) {
+      console.warn("Could not load tip progress:", e);
+    }
   }, []);
 
-  const completeMarkingTips = (status: string) => {
+  const saveResults = (next: Record<number, string>) => {
+    // eslint-disable-next-line no-restricted-globals
+    try {
+      sessionStorage.setItem(storageKey, JSON.stringify(next));
+    } catch (e) {
+      console.warn("Could not save tip progress:", e);
+    }
+  };
+
+  const clearResults = () => {
+    // eslint-disable-next-line no-restricted-globals
+    try {
+      sessionStorage.removeItem(storageKey);
+    } catch (e) {
+      console.warn("Could not clear tip progress:", e);
+    }
+  };
+
+  const completeMarkingTips = (statuses: { [index: number]: string }) => {
+    clearResults();
     // eslint-disable-next-line no-restricted-globals
     parent.postMessage(
       JSON.stringify({
         timestamp: new Date().getTime(),
         static_data: {
-          sentiment: status,
+          sentiments: settings.map((s: any, i: number) => ({
+            index: i,
+            tip: s.title,
+            sentiment: statuses[i],
+          })),
+          completed: true,
         },
         temporal_slices: [],
       }),
@@ -184,7 +217,33 @@ export default function LearnTips({ ...props }) {
   const backToParentTips = () => {
     // eslint-disable-next-line no-restricted-globals 
     /*eslint no-restricted-globals: ["error", "event"]*/
-    parent.postMessage(JSON.stringify({ completed: true }), "*")
+    const completedCount = Object.keys(results).length;
+
+    if (completedCount === 0) {
+      // Navigate back, no tips completed
+      parent.postMessage(JSON.stringify({ clickBack: true }), "*");
+      return;
+    };
+
+    // Some tips done: save them then navigate back
+    parent.postMessage(
+      JSON.stringify({
+        timestamp: new Date().getTime(),
+        static_data: {
+          sentiments: settings
+            .map((s: any, i: number) => ({
+              index: i,
+              tip: s.title,
+              sentiment: results[i],
+            }))
+            .filter((entry) => entry.sentiment !== undefined),
+          completed: false,
+        },
+        temporal_slices: [],
+        clickBack: true,
+      }),
+      "*"
+    );
   };
 
   return (
@@ -216,6 +275,7 @@ export default function LearnTips({ ...props }) {
                       className={classes.tipStyle}
                       onClick={() => {
                         setOpenDialog(true);
+                        setOpenIndex(index);
                         setTitle(detail.title);
                         setDetails(detail.text);
                         setImages(detail.image);
@@ -229,7 +289,7 @@ export default function LearnTips({ ...props }) {
                             </Typography>
                           </Grid>
                           <Grid item xs lg className={classes.rightArrow}>
-                            <Icon>chevron_right</Icon>
+                            <Icon>{results[index] !== undefined ? "check_circle" : "chevron_right"}</Icon>
                           </Grid>
                         </Grid>
                       </div>
@@ -270,7 +330,14 @@ export default function LearnTips({ ...props }) {
           images={images}
           onComplete={(status: string) => {
             setOpenDialog(false);
-            completeMarkingTips(status);
+            if (openIndex === null) return;
+            const next = { ...results, [openIndex]: status };
+            setResults(next);
+            if (settings.length > 0 && Object.keys(next).length === settings.length) {
+              completeMarkingTips(next);
+            } else {
+              saveResults(next);
+            }
           }}
         />
       </ResponsiveDialog>
