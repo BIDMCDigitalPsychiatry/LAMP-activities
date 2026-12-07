@@ -158,7 +158,7 @@ export default function Instructions({ ...props }) {
             </IconButton>
           )}
           <Typography variant="h5" className="">
-            {t("COGNITIVE_TEST")}
+            {t("GAME_TITLE")}
             {SHOW_FAVORITE && (
               <Tooltip
                 title={
