@@ -10,8 +10,7 @@ import {
   Box,
 } from "@material-ui/core";
 import { isMobile } from "react-device-detect";
-import hoop from "../components/Images/bb-hoop.svg";
-import basketBall from "../components/Images/basketball.svg";
+import { hoop, basketBall } from "../components/Images";
 import i18n from "../i18n";
 import { useTranslation } from "react-i18next";
 
