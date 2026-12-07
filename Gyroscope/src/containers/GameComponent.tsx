@@ -89,6 +89,9 @@ const useStyles = makeStyles((theme: Theme) =>
   })
 );
 
+// Debug control for tuning tilt speed on phones; hidden from participants.
+const SHOW_SPEED_FACTOR = false;
+
 //Up to 30 - same direction
 export function GameComponent({ ...props }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -677,7 +680,7 @@ export function GameComponent({ ...props }) {
           <option value="-15">-15</option>
         </select>
       </span> */}
-      {isMobile && (
+      {SHOW_SPEED_FACTOR && isMobile && (
         <span style={{ position: "absolute", zIndex: 99999 }}>
           Speed Factor:
           <input
