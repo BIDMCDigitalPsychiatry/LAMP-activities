@@ -122,8 +122,8 @@
         </select>
       </label>
       <label><input type="checkbox" id="record-paths"> Record paths</label>
-      <button class="btn-send" onclick="sendConfig()">Send Config</button>
-      <span class="note">Device preview only changes the size; tilt controls need a real phone.</span>
+      <button class="btn-send" onclick="reloadActivity()">Restart with settings</button>
+      <span class="note">The activity reads only the first config, so changes restart it. Device preview only changes the size; tilt controls need a real phone.</span>
       <details>
         <summary>Settings sent to the activity (editable JSON)</summary>
         <textarea id="blocks-json" spellcheck="false"></textarea>
@@ -160,17 +160,19 @@
     // =================================================================
     // Gyroscope Test Harness
     //
-    // The activity reads config from:
+    // The activity reads the first config message from its parent and ignores
+    // later ones, so the harness reloads the iframe to apply new settings:
     //   - e.data.configuration.language
     //   - e.data.activity.settings: blocks[], tilt_sensitivity, hold_time_ms,
-    //     max_movement_time_ms, record_paths; or the legacy level
+    //     max_movement_time_ms, max_trial_ms, record_paths; or the legacy level
     //   - e.data.noBack, e.data.forward
     //
     // The activity posts results with:
-    //   - static_data: task_version, input, settings, summary scores
+    //   - static_data: task_version, input, settings, summary scores,
+    //     timed_out, aborted_trials, sensor (tilt only)
     //   - temporal_slices[]: one per trial (item, level = block, type = hit,
-    //     value = angular error in degrees, target_angle, rotation, feedback,
-    //     reaction_time, movement_time, duration, path)
+    //     value = angular error in degrees or null, target_angle, rotation,
+    //     feedback, reaction_time, movement_time, duration, timed_out, path)
     //   - done, forward, clickBack
     // See DATA_DICTIONARY.md for the full payload.
     // =================================================================
@@ -202,8 +204,9 @@
       });
     }
     document.querySelectorAll('.btn-preset').forEach(function(b) {
-      b.addEventListener('click', function() { applyPreset(b.getAttribute('data-preset')); sendConfig(); });
+      b.addEventListener('click', function() { applyPreset(b.getAttribute('data-preset')); reloadActivity(); });
     });
+    document.getElementById('lang-select').addEventListener('change', reloadActivity);
     applyPreset('adaptation');
 
     // --- Iframe / PostMessage -----------------------------------------
@@ -272,13 +275,16 @@
     function summarize(trials) {
       var hits = trials.filter(function(t) { return t.type === true; }).length;
       var errors = trials.map(function(t) { return t.value; });
-      var mean = function(a) { return a.length ? Math.round(a.reduce(function(x, y) { return x + y; }, 0) / a.length * 10) / 10 : null; };
+      var mean = function(a) {
+        a = a.filter(function(v) { return typeof v === 'number'; });
+        return a.length ? Math.round(a.reduce(function(x, y) { return x + y; }, 0) / a.length * 10) / 10 : null;
+      };
       return {
         n: trials.length,
         hits: hits,
         hitRate: trials.length ? Math.round(hits / trials.length * 100) + '%' : null,
         meanError: fmt(mean(errors), '\u00b0'),
-        meanAbs: fmt(mean(errors.map(Math.abs)), '\u00b0'),
+        meanAbs: fmt(mean(errors.map(function(v) { return v === null ? null : Math.abs(v); })), '\u00b0'),
         rt: fmt(mean(trials.map(function(t) { return t.reaction_time; })), ' ms'),
         mt: fmt(mean(trials.map(function(t) { return t.movement_time; })), ' ms')
       };
@@ -298,7 +304,22 @@
       html += scoreCard('Hit Rate', all.hitRate, true);
       html += scoreCard('Done', data.done ? 'Yes' : 'No', false);
       html += scoreCard('Exited Early', data.clickBack ? 'Yes' : 'No', false);
+      html += scoreCard('Timed Out', s.timed_out, false);
+      var aborted = s.aborted_trials || {};
+      var abortedText = Object.keys(aborted).map(function(k) { return k + ' ' + aborted[k]; }).join(', ');
+      html += scoreCard('Aborted', abortedText || 0, false);
       html += '</div>';
+
+      if (s.sensor) {
+        var hz = s.sensor.median_interval_ms ? Math.round(1000 / s.sensor.median_interval_ms) + ' Hz' : null;
+        html += sectionTitle('Sensor');
+        html += '<div class="score-grid">';
+        html += scoreCard('Samples', s.sensor.samples, false);
+        html += scoreCard('Rate', hz, false);
+        html += scoreCard('Max Gap', fmt(s.sensor.max_gap_ms, ' ms'), false);
+        html += scoreCard('Calibrations', (s.sensor.calibrations || []).map(function(c) { return c.reason; }).join(', '), false);
+        html += '</div>';
+      }
 
       var blocks = (s.settings && s.settings.blocks) || [];
       blocks.forEach(function(b, i) {
@@ -319,7 +340,7 @@
       html += '<table class="data"><thead><tr><th>Rotation</th><th>Trials</th><th>Hits</th><th>Mean Error</th></tr></thead><tbody>';
       Object.keys(byRotation).sort(function(a, b) { return a - b; }).forEach(function(k) {
         var sum = summarize(byRotation[k]);
-        html += '<tr><td style="color:#4fc3f7">' + k + '\u00b0</td><td>' + sum.n + '</td><td>' + sum.hits + '</td><td>' + sum.meanError + '</td></tr>';
+        html += '<tr><td style="color:#4fc3f7">' + esc(k) + '\u00b0</td><td>' + sum.n + '</td><td>' + sum.hits + '</td><td>' + esc(sum.meanError || '\u2014') + '</td></tr>';
       });
       html += '</tbody></table>';
       document.getElementById('tab-scores').innerHTML = html;
@@ -338,15 +359,16 @@
           html += '<tr style="color:#666"><td colspan="8">Exit</td></tr>';
           return;
         }
+        var cell = function(v, unit) { return '<td>' + (v === null || v === undefined ? '\u2014' : esc(v) + (unit || '')) + '</td>'; };
         html += '<tr>' +
-          '<td style="color:#4fc3f7; font-weight:700">' + t.item + '</td>' +
-          '<td>' + t.level + '</td>' +
-          '<td>' + t.target_angle + '\u00b0</td>' +
-          '<td>' + t.rotation + '\u00b0</td>' +
-          '<td style="color:' + (t.type ? '#4caf50' : '#e57373') + '">' + (t.type ? 'Yes' : 'No') + '</td>' +
-          '<td>' + t.value + '\u00b0</td>' +
-          '<td>' + t.reaction_time + '</td>' +
-          '<td>' + t.movement_time + '</td>' +
+          '<td style="color:#4fc3f7; font-weight:700">' + esc(t.item) + '</td>' +
+          cell(t.level) +
+          cell(t.target_angle, '\u00b0') +
+          cell(t.rotation, '\u00b0') +
+          '<td style="color:' + (t.type ? '#4caf50' : '#e57373') + '">' + (t.timed_out ? 'Timed out' : t.type ? 'Yes' : 'No') + '</td>' +
+          cell(t.value, '\u00b0') +
+          cell(t.reaction_time) +
+          cell(t.movement_time) +
           '</tr>';
       });
       html += '</tbody></table>';
@@ -360,7 +382,7 @@
 
     function log(msg) {
       var el = document.getElementById('log-panel');
-      el.innerHTML += '<div class="log-entry"><span class="log-time">' + new Date().toLocaleTimeString() + '</span> <span class="log-msg">' + msg + '</span></div>';
+      el.insertAdjacentHTML('beforeend', '<div class="log-entry"><span class="log-time">' + new Date().toLocaleTimeString() + '</span> <span class="log-msg">' + esc(msg) + '</span></div>');
       el.scrollTop = el.scrollHeight;
     }
 
@@ -419,12 +441,15 @@
     }
 
     // --- Helpers ------------------------------------------------------
+    function esc(v) {
+      return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
     function scoreCard(label, value, highlight, full) {
       return '<div class="score-card' + (full ? ' full' : '') + '">' +
-        '<div class="score-label">' + label + '</div>' +
-        '<div class="score-value' + (highlight ? ' highlight' : ' muted') + '">' + (value !== null && value !== undefined ? value : '—') + '</div></div>';
+        '<div class="score-label">' + esc(label) + '</div>' +
+        '<div class="score-value' + (highlight ? ' highlight' : ' muted') + '">' + (value !== null && value !== undefined && value !== '' ? esc(value) : '—') + '</div></div>';
     }
-    function sectionTitle(text) { return '<div class="section-title">' + text + '</div>'; }
+    function sectionTitle(text) { return '<div class="section-title">' + esc(text) + '</div>'; }
     function syntaxHighlight(json) {
       json = json.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       json = json.replace(/"([^"]+)":/g, '<span class="json-key">"$1"</span>:');
