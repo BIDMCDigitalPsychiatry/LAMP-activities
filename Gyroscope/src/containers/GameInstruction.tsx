@@ -113,7 +113,7 @@ export default function Instructions({ ...props }) {
                 </Typography>
                 <Box textAlign="center" pt={3} mt={2}>
                   <Fab className={classes.btnBlue} onClick={handleNextClick}>
-                    <Typography variant="h6">{t("Start Game")}</Typography>
+                    <Typography variant="h6">{t("START_GAME")}</Typography>
                   </Fab>
                 </Box>
               </Box>

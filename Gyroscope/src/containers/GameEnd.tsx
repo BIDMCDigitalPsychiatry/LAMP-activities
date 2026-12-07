@@ -109,11 +109,11 @@ export default function GameEnd({ ...props }) {
               </Grid>
             </Grid>
             <Typography variant="h3" align="center" >
-              Nice Work!
+              {t("NICE_WORK")}
             </Typography>
             <Box textAlign="center" pt={4} mt={2}>
               <Fab className={classes.btnblue} onClick={handleNextClick}>
-                <Typography variant="h6">{t("Next")}</Typography>
+                <Typography variant="h6">{t("NEXT")}</Typography>
               </Fab>
             </Box>
           </Grid>

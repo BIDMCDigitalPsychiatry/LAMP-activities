@@ -158,7 +158,7 @@ export default function Instructions({ ...props }) {
             </IconButton>
           )}
           <Typography variant="h5" className="">
-            {t("Cognitive Test")}
+            {t("COGNITIVE_TEST")}
             {SHOW_FAVORITE && (
               <Tooltip
                 title={
@@ -199,11 +199,10 @@ export default function Instructions({ ...props }) {
           >
             <Grid item lg={6} sm={10} xs={12}>
               <Typography variant="h3" align="center">
-                Target Practice: Your Accuracy and Ability to Adapt
+                {t("INTRO_TITLE")}
               </Typography>
               <Typography variant="h4" align="center">
-                Please kindly turn off all computer notifications during this
-                experiment.
+                {t("INTRO_NOTIFICATIONS")}
               </Typography>
               <Grid container justifyContent="center">
                 <Grid item lg={5} md={5} sm={10} xs={10}>
@@ -214,7 +213,7 @@ export default function Instructions({ ...props }) {
               </Grid>
               <Box textAlign="center" pt={4} mt={2}>
                 <Fab className={classes.btnblue} onClick={handleNextClick}>
-                  <Typography variant="h6">{t("Next")}</Typography>
+                  <Typography variant="h6">{t("NEXT")}</Typography>
                 </Fab>
               </Box>
             </Grid>
