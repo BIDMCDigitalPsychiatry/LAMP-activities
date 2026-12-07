@@ -237,6 +237,11 @@ export class MotionSource {
       // Readings from before the page was hidden are stale.
       this.latestSample = {};
       this.setStatus("starting");
+      this.timers.push(
+        window.setTimeout(() => {
+          if (this.status === "starting") this.setStatus("stalled");
+        }, this.options.stallMs)
+      );
     }
   };
 

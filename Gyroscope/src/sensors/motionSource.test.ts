@@ -104,6 +104,18 @@ test("pauses while hidden and drops stale readings", () => {
   expect(source.status).toBe("streaming");
 });
 
+test("reports a stall when readings don't resume after the page is shown again", () => {
+  jest.useFakeTimers();
+  source = new MotionSource(["orientation"], { stallMs: 1000 });
+  source.start();
+  orientation(0, 0, 1);
+  setVisibility("hidden");
+  setVisibility("visible");
+  expect(source.status).toBe("starting");
+  jest.advanceTimersByTime(1000);
+  expect(source.status).toBe("stalled");
+});
+
 test("reports a stall when readings stop while visible", () => {
   jest.useFakeTimers();
   const now = jest.spyOn(performance, "now").mockReturnValue(1);
@@ -121,9 +133,9 @@ test("raw gamma overstates a side tilt when the phone is held up; roll doesn't",
   // The gamma that a 5 degree side tilt produces at a given hold angle.
   const gammaFor = (beta: number) => Math.asin(Math.sin((5 * Math.PI) / 180) / Math.cos((beta * Math.PI) / 180)) * (180 / Math.PI);
   for (const beta of [0, 45, 60, 75]) {
-    const gamma = gammaFor(beta);
-    expect(tiltFromOrientation(beta, gamma).roll).toBeCloseTo(5, 6);
-    if (beta >= 60) expect(gamma).toBeGreaterThan(9.9);
+    expect(tiltFromOrientation(beta, gammaFor(beta)).roll).toBeCloseTo(5, 6);
   }
+  expect(gammaFor(60)).toBeGreaterThan(9.9);
+  expect(gammaFor(75)).toBeGreaterThan(19);
   expect(tiltFromOrientation(0, 0)).toEqual({ pitch: 0, roll: 0 });
 });
