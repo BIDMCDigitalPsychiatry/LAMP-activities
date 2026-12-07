@@ -42,6 +42,8 @@ const useStyles = makeStyles((theme: Theme) =>
     },
     canvas: {
       position: "fixed",
+      // The real pointer would reveal the unrotated position.
+      cursor: "none",
     },
     countText: {
       color: "white",
@@ -58,6 +60,7 @@ const useStyles = makeStyles((theme: Theme) =>
       height: "22px",
       background: "red",
       position: "relative",
+      pointerEvents: "none",
       // top: "25%",
       // left: "25%",
       borderRadius: "50%",
