@@ -1,5 +1,5 @@
 import { GameSettings, MazeSpec } from "./settings";
-import { Maze, cellCenter, generateMaze } from "./maze";
+import { Maze, MazeStats, cellCenter, generateMaze } from "./maze";
 import { Vec, moveBall } from "./physics";
 import { followVelocity } from "./control";
 
@@ -18,7 +18,7 @@ export type Command =
   // Point to roll toward, in cells.
   | { t: number; kind: "follow"; x: number; y: number };
 
-export interface MazeResult {
+export interface MazeResult extends MazeStats {
   // Maze index, starting at 0
   item: number;
   // Maze number, starting at 1
@@ -36,6 +36,10 @@ export interface MazeResult {
   // Distance the ball rolled, in cells
   distance: number;
   wall_hits: number;
+  // Times the ball left the route for a side branch
+  wrong_turns: number;
+  // Different cells off the route the ball entered
+  off_route_cells: number;
   reaction_time: number | null;
   pauses: number;
   timed_out?: true;
@@ -55,6 +59,8 @@ const ONSET_DISTANCE = 0.2;
 // Slower contacts are slides along a wall, not hits.
 const HIT_SPEED = 0.5;
 const PATH_INTERVAL_MS = 50;
+// The ball enters a cell once its center is this far inside it.
+const CELL_MARGIN = 0.2;
 
 const STOP: Command = { t: 0, kind: "stop" };
 
@@ -75,6 +81,10 @@ export interface GameState {
   distance: number;
   wallHits: number;
   touching: boolean;
+  onRoute: boolean[];
+  cell: number;
+  wrongTurns: number;
+  offRoute: Set<number>;
   pauses: number;
   path: number[][];
   nextPathAt: number;
@@ -104,6 +114,10 @@ export const createState = (): GameState => ({
   distance: 0,
   wallHits: 0,
   touching: false,
+  onRoute: [],
+  cell: 0,
+  wrongTurns: 0,
+  offRoute: new Set(),
   pauses: 0,
   path: [],
   nextPathAt: 0,
@@ -125,6 +139,11 @@ export function showMaze(g: GameState, c: Context) {
   g.distance = 0;
   g.wallHits = 0;
   g.touching = false;
+  g.onRoute = new Array(g.maze.cols * g.maze.rows).fill(false);
+  for (const c of g.maze.solution) g.onRoute[c.row * g.maze.cols + c.col] = true;
+  g.cell = g.maze.start.row * g.maze.cols + g.maze.start.col;
+  g.wrongTurns = 0;
+  g.offRoute = new Set();
   g.pauses = 0;
   g.path = [];
   g.nextPathAt = 0;
@@ -201,6 +220,8 @@ function step(g: GameState, settings: GameSettings) {
   g.steps += 1;
   g.elapsed = (g.steps * 1000) / STEPS_PER_SECOND;
 
+  trackCell(g, pos);
+
   const start = cellCenter(maze.start);
   if (g.onset === null && Math.hypot(pos.x - start.x, pos.y - start.y) > ONSET_DISTANCE) g.onset = g.elapsed;
   if (settings.record_paths && g.elapsed >= g.nextPathAt) {
@@ -209,6 +230,21 @@ function step(g: GameState, settings: GameSettings) {
   }
   const goal = cellCenter(maze.goal);
   if (Math.hypot(pos.x - goal.x, pos.y - goal.y) < GOAL_DISTANCE) g.reached = true;
+}
+
+function trackCell(g: GameState, pos: Vec) {
+  const maze = g.maze as Maze;
+  const col = Math.floor(pos.x);
+  const row = Math.floor(pos.y);
+  const inside = (f: number) => f > CELL_MARGIN && f < 1 - CELL_MARGIN;
+  if (!inside(pos.x - col) || !inside(pos.y - row)) return;
+  const cell = row * maze.cols + col;
+  if (cell === g.cell) return;
+  if (!g.onRoute[cell]) {
+    if (g.onRoute[g.cell]) g.wrongTurns += 1;
+    g.offRoute.add(cell);
+  }
+  g.cell = cell;
 }
 
 function finish(g: GameState, c: Context, t: number, events: GameEvent[]) {
@@ -226,8 +262,11 @@ function finish(g: GameState, c: Context, t: number, events: GameEvent[]) {
       rows: maze.rows,
       seed: maze.seed,
       route_length: maze.solution.length - 1,
+      ...maze.stats,
       distance: round2(g.distance),
       wall_hits: g.wallHits,
+      wrong_turns: g.wrongTurns,
+      off_route_cells: g.offRoute.size,
       reaction_time: g.onset === null ? null : Math.round(g.onset),
       pauses: g.pauses,
       ...(g.reached ? {} : { timed_out: true as const }),

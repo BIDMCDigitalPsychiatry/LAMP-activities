@@ -5,7 +5,7 @@ import { buildSchedule, normalizeSettings } from "./settings";
 
 const settings = normalizeSettings({ mazes: 3 });
 const schedule = buildSchedule(settings, 1001);
-const maze = (i: number, done: boolean, value: number, hits: number): MazeResult => ({
+const maze = (i: number, done: boolean, value: number, hits: number, wrongTurns = 0): MazeResult => ({
   item: i,
   level: i + 1,
   type: done,
@@ -15,8 +15,14 @@ const maze = (i: number, done: boolean, value: number, hits: number): MazeResult
   rows: schedule[i].rows,
   seed: schedule[i].seed,
   route_length: 10,
+  decision_points: 4,
+  dead_ends: 6,
+  away_steps: 2,
+  decoy_cells: 3,
   distance: 11.5,
   wall_hits: hits,
+  wrong_turns: wrongTurns,
+  off_route_cells: wrongTurns * 2,
   reaction_time: 300,
   pauses: 0,
   ...(done ? {} : { timed_out: true as const }),
@@ -36,7 +42,7 @@ const base = {
 test("summarizes completed and timed-out mazes", () => {
   const payload = buildResults({
     ...base,
-    results: [maze(0, true, 8000, 2), maze(1, true, 12001, 3), maze(2, false, 120000, 6)],
+    results: [maze(0, true, 8000, 2, 0), maze(1, true, 12001, 3, 1), maze(2, false, 120000, 6, 3)],
     input: "touch",
     session: { ...newSession(), pauses: { hidden: 1 } },
   });
@@ -52,6 +58,7 @@ test("summarizes completed and timed-out mazes", () => {
     timed_out: 1,
     mean_time_ms: 10001,
     mean_wall_hits: 3.7,
+    mean_wrong_turns: 1.3,
     pauses: { hidden: 1 },
     correct_answers: 2,
     wrong_answers: 1,
@@ -86,5 +93,5 @@ test("tilt sessions report calibrations and the sensor rate; an exit is marked",
 
 test("nothing played", () => {
   const payload = buildResults({ ...base, results: [], input: "mouse", session: newSession(), exited: true, fields: {} });
-  expect(payload.static_data).toMatchObject({ mazes_played: 0, mean_time_ms: null, mean_wall_hits: null, score: 0 });
+  expect(payload.static_data).toMatchObject({ mazes_played: 0, mean_time_ms: null, mean_wall_hits: null, mean_wrong_turns: null, score: 0 });
 });

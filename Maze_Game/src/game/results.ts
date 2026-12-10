@@ -60,6 +60,10 @@ export function buildResults(a: {
         list.map((r) => r.wall_hits),
         1
       ),
+      mean_wrong_turns: mean(
+        list.map((r) => r.wrong_turns),
+        1
+      ),
       pauses: a.session.pauses,
       ...(a.input === "tilt"
         ? {

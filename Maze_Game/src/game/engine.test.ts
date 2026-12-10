@@ -75,6 +75,7 @@ describe("a maze", () => {
     expect(result.reaction_time).toBeGreaterThan(0);
     expect(result.reaction_time).toBeLessThan(200);
     expect(result.path).toBeUndefined();
+    expect(result).toMatchObject({ ...g.maze.stats, wrong_turns: 0, off_route_cells: 0 });
 
     // Feedback, then the card for the next maze.
     expect(g.phase).toBe("feedback");
@@ -198,4 +199,41 @@ describe("a maze", () => {
 
 test("steps are small next to the ball", () => {
   expect((MAX_SPEED * STEP_MS) / 1000).toBeLessThan(0.02);
+});
+
+test("a detour into a side branch counts as one wrong turn", () => {
+  const c = context({ mazes: 1, difficulty: "hard" });
+  const g = createState();
+  showMaze(g, c);
+  const maze = g.maze;
+  const route = maze.solution.map((cell) => cell.row * maze.cols + cell.col);
+  const open = (i: number) =>
+    [
+      { bit: N, d: -maze.cols },
+      { bit: E, d: 1 },
+      { bit: S, d: maze.cols },
+      { bit: W, d: -1 },
+    ]
+      .filter((o) => !(maze.walls[i] & o.bit))
+      .map((o) => i + o.d);
+  const k = route.findIndex((i, n) => n < route.length - 1 && open(i).some((x) => !route.includes(x)));
+  const side = open(route[k]).find((x) => !route.includes(x));
+  const centers = [...route.slice(0, k + 1), side, ...route.slice(k)].map((i) => ({ x: (i % maze.cols) + 0.5, y: Math.floor(i / maze.cols) + 0.5 }));
+  let next = 1;
+  go(g, 1000);
+  const { events } = run(
+    g,
+    c,
+    1000,
+    (e) => !!mazeResult(e),
+    (t) => {
+      const target = centers[Math.min(next, centers.length - 1)];
+      const dx = target.x - g.ball.x;
+      const dy = target.y - g.ball.y;
+      const d = Math.hypot(dx, dy);
+      if (d < 0.1) next += 1;
+      return { t, kind: "velocity", x: (dx / (d || 1)) * MAX_SPEED * 0.6, y: (dy / (d || 1)) * MAX_SPEED * 0.6 };
+    }
+  );
+  expect(mazeResult(events)).toMatchObject({ type: true, wrong_turns: 1, off_route_cells: 1 });
 });
