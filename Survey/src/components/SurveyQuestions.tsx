@@ -43,6 +43,7 @@ import classnames from "classnames";
 import i18n from "../i18n";
 import { useTranslation } from "react-i18next";
 import ReactMarkdown from "react-markdown";
+import DOMPurify from "dompurify";
 import emoji from "remark-emoji";
 import gfm from "remark-gfm";
 import { useSnackbar } from "notistack";
@@ -530,11 +531,33 @@ function RateAnswer({ checked, onChange, value }) {
 
 function LinkRenderer(data: any) {
   return (
-    <a href={data.href} target="_blank">
+    <a href={data.href} target="_blank" rel="noopener noreferrer">
       {data.children}
     </a>
   );
 }
+
+// Strip scripts and event handlers from researcher-authored HTML.
+function SanitizedHtml(props: any) {
+  const Tag = props.isBlock ? "div" : "span";
+  return (
+    <Tag
+      dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(props.value) }}
+    />
+  );
+}
+
+// Use with allowDangerousHtml so raw HTML is sanitized.
+const rawHtmlRenderers = {
+  link: LinkRenderer,
+  html: SanitizedHtml,
+  span: (props) => {
+    return <sub>{props?.children}</sub>;
+  },
+  sup: (props) => {
+    return <sup>{props.children}</sup>;
+  },
+};
 
 const renderers = {
   link: LinkRenderer,
@@ -1504,15 +1527,7 @@ function Matrix({
                         children={`${t(question.text)}`}
                         allowDangerousHtml={true}
                         plugins={[gfm, emoji]}
-                        renderers={{
-                          link: LinkRenderer,
-                          span: (props) => {
-                            return <sub>{props?.children}</sub>;
-                          },
-                          sup: (props) => {
-                            return <sup>{props.children}</sup>;
-                          },
-                        }}
+                        renderers={rawHtmlRenderers}
                       />{" "}
                       {!!question.required && <span> *</span>}
                     </TableCell>
@@ -2062,15 +2077,7 @@ function Question({
             children={t(`${text}`) + (!!required ? "<span>*</span>" : "")}
             allowDangerousHtml={true}
             plugins={[gfm, emoji]}
-            renderers={{
-              link: LinkRenderer,
-              span: (props) => {
-                return <sub>{props?.children}</sub>;
-              },
-              sup: (props) => {
-                return <sup>{props.children}</sup>;
-              },
-            }}
+            renderers={rawHtmlRenderers}
           />
         </Typography>
       </Box>

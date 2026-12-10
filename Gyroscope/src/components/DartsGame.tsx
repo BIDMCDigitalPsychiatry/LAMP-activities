@@ -465,7 +465,7 @@ export default function DartsGame({ settings, schedule, mode, sensor, sensorStat
                 ? t("PAUSED_SENSOR")
                 : t("PAUSED_HIDDEN")}
             </p>
-            {mode === "tilt" && <p className="darts-hint">{t("TILT_CALIBRATE")}</p>}
+            {mode === "tilt" && <p className="darts-hint">{t("TILT_CALIBRATE_CONTINUE")}</p>}
             <button className="darts-button" onClick={onContinue} disabled={!canContinue}>
               {t("CONTINUE")}
             </button>
