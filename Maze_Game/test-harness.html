@@ -81,8 +81,8 @@
       <strong>Maze Test Harness</strong>
       <label>Port:
         <select id="port-select">
-          <option value="3000">3000</option>
-          <option value="3001" selected>3001</option>
+          <option value="3000" selected>3000</option>
+          <option value="3001">3001</option>
           <option value="3002">3002</option>
         </select>
       </label>
@@ -135,7 +135,7 @@
   </div>
   <div id="main">
     <div id="game-panel">
-      <iframe id="game" src="http://localhost:3001"></iframe>
+      <iframe id="game"></iframe>
     </div>
     <div id="data-panel">
       <div class="tab-bar">
@@ -162,6 +162,9 @@
   <script>
     // =================================================================
     // Maze Test Harness
+    //
+    // The activity runs on the dev server at localhost:3000, or at the port
+    // given as ?port= in this page's address (test-harness.html?port=3002).
     //
     // The activity reads the first config message from its parent and ignores
     // later ones, so the harness reloads the iframe to apply new settings:
@@ -259,11 +262,25 @@
     });
 
     document.getElementById('game').addEventListener('load', function() {
+      if (!getIframe().getAttribute('src')) return;
       log('iframe loaded, sending config...');
       sendConfig();
     });
 
-    document.getElementById('port-select').addEventListener('change', reloadActivity);
+    var portSelect = document.getElementById('port-select');
+    var urlPort = new URLSearchParams(location.search).get('port');
+    if (urlPort && /^\d{2,5}$/.test(urlPort)) {
+      if (!portSelect.querySelector('option[value="' + urlPort + '"]')) portSelect.add(new Option(urlPort, urlPort));
+      portSelect.value = urlPort;
+    }
+    // Keep the chosen port in the address, so a page reload keeps it.
+    portSelect.addEventListener('change', function() {
+      var params = new URLSearchParams(location.search);
+      params.set('port', portSelect.value);
+      history.replaceState(null, '', '?' + params.toString());
+      reloadActivity();
+    });
+    reloadActivity();
 
     // --- Scores Tab ---------------------------------------------------
     function fmt(v, unit) {
