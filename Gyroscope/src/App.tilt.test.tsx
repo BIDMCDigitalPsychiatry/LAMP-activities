@@ -116,6 +116,7 @@ test("hiding the page pauses the game and drops the current throw", async () => 
   await wait(40);
   act(() => setVisibility("hidden"));
   expect(container.textContent).toContain("Paused");
+  expect(container.textContent).toContain("then tap Continue");
   act(() => setVisibility("visible"));
   await wait(50); // readings resume before the participant taps Continue
   click("Continue");
