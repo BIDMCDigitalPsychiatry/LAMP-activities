@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Tremor Test Harness</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f0f0f0; display: flex; flex-direction: column; height: 100vh; }
+    #controls { background: #333; color: #fff; font-size: 14px; }
+    #controls .row { padding: 8px 16px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    #controls .row-harness { border-bottom: 1px solid #444; }
+    #controls .row-activity { background: #2a2a2a; }
+    #controls button { padding: 6px 14px; cursor: pointer; border: none; border-radius: 4px; font-size: 13px; }
+    #controls .btn-send { background: #359FFE; color: #fff; }
+    #controls .btn-toggle { background: #555; color: #fff; }
+    #controls .btn-clear { background: #777; color: #fff; }
+    #controls select { padding: 5px 8px; border-radius: 4px; border: 1px solid #555; background: #444; color: #fff; font-size: 13px; }
+    #controls label { font-size: 12px; color: #aaa; }
+    #controls .note { font-size: 12px; color: #888; }
+    #main { display: flex; flex: 1; min-height: 0; }
+    #controls .btn-preset { background: #444; color: #fff; }
+    #controls .btn-preset.active { background: #359FFE; }
+    #controls details { width: 100%; }
+    #controls summary { cursor: pointer; font-size: 12px; color: #aaa; }
+    #settings-json { width: 100%; height: 140px; margin-top: 6px; background: #1e1e1e; color: #d4d4d4; border: 1px solid #555; border-radius: 4px; font: 12px "SF Mono", monospace; }
+    #game-panel { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; overflow: auto; }
+    #game-panel iframe { width: 100%; height: 100%; border: none; }
+
+    /* --- Device preview --- */
+    #game-panel.device-preview { background: #e0e0e0; }
+    #game-panel.device-preview iframe {
+      width: var(--device-w);
+      height: var(--device-h);
+      border-radius: 36px;
+      box-shadow: 0 0 0 10px #1a1a1a, 0 0 0 12px #333, 0 8px 30px rgba(0,0,0,0.4);
+      flex-shrink: 0;
+      transform: scale(var(--device-scale, 1));
+      transform-origin: center center;
+    }
+
+    /* --- Data Panel --- */
+    #data-panel { width: 420px; background: #1e1e1e; color: #d4d4d4; font-family: "SF Mono", "Fira Code", monospace; font-size: 12px; display: flex; flex-direction: column; border-left: 2px solid #444; }
+    #data-panel.hidden { display: none; }
+    #data-panel .tab-bar { display: flex; background: #2d2d2d; border-bottom: 1px solid #444; flex-shrink: 0; }
+    #data-panel .tab { padding: 8px 16px; cursor: pointer; color: #888; font-size: 12px; border-bottom: 2px solid transparent; }
+    #data-panel .tab.active { color: #fff; border-bottom-color: #359FFE; }
+    #data-panel .tab-content { flex: 1; overflow-y: auto; padding: 12px; }
+
+    /* --- Score Cards --- */
+    .score-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+    .score-card { background: #2a2a2a; border-radius: 6px; padding: 10px 12px; }
+    .score-card.full { grid-column: 1 / -1; }
+    .score-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: #888; margin-bottom: 4px; }
+    .score-value { font-size: 20px; font-weight: 700; color: #fff; }
+    .score-value.highlight { color: #4fc3f7; }
+    .score-value.muted { color: #888; font-size: 16px; }
+    .section-title { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #666; margin: 16px 0 8px; padding-bottom: 4px; border-bottom: 1px solid #333; }
+    table.data { width: 100%; border-collapse: collapse; font-size: 11px; }
+    table.data th { padding: 4px; color: #888; text-align: left; border-bottom: 1px solid #444; }
+    table.data td { padding: 4px; border-bottom: 1px solid #2a2a2a; }
+
+    /* --- JSON Viewer --- */
+    pre.json-view { white-space: pre-wrap; word-break: break-word; margin: 0; line-height: 1.5; }
+    .json-key { color: #9cdcfe; }
+    .json-string { color: #ce9178; }
+    .json-number { color: #b5cea8; }
+    .json-bool { color: #569cd6; }
+    .json-null { color: #569cd6; }
+
+    /* --- Log --- */
+    #log-panel { flex: 1; overflow-y: auto; padding: 12px; }
+    .log-entry { padding: 3px 0; border-bottom: 1px solid #2a2a2a; font-size: 11px; color: #888; }
+    .log-entry .log-time { color: #666; }
+    .log-entry .log-msg { color: #0f0; }
+    .no-data { color: #666; text-align: center; padding: 40px 20px; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div id="controls">
+    <div class="row row-harness">
+      <strong>Tremor Test Harness</strong>
+      <label>Port:
+        <select id="port-select">
+          <option value="3000">3000</option>
+          <option value="3001">3001</option>
+          <option value="3002" selected>3002</option>
+        </select>
+      </label>
+      <label>Device:
+        <select id="device-select">
+          <option value="desktop">Desktop</option>
+          <option value="375x812">iPhone SE/13 mini</option>
+          <option value="390x844">iPhone 14</option>
+          <option value="430x932">iPhone 14 Pro Max</option>
+          <option value="360x800">Android (360)</option>
+          <option value="768x1024">iPad Mini</option>
+        </select>
+      </label>
+      <button class="btn-send" onclick="reloadActivity()">Reload</button>
+      <button class="btn-toggle" onclick="togglePanel()">Toggle Data</button>
+      <button class="btn-clear" onclick="clearData()">Clear</button>
+    </div>
+    <div class="row row-activity">
+      <label>Preset:</label>
+      <button class="btn-preset" data-preset="default">Default (3 positions, both hands)</button>
+      <button class="btn-preset" data-preset="quick">Quick (1 position, 5 s)</button>
+      <button class="btn-preset" data-preset="all">All 5 positions</button>
+      <button class="btn-preset" data-preset="right">Right hand only</button>
+      <button class="btn-preset" data-preset="long">30 s recordings</button>
+      <label>Language:
+        <select id="lang-select">
+          <option value="da-DK">da-DK</option>
+          <option value="de-DE">de-DE</option>
+          <option value="en-US" selected>en-US</option>
+          <option value="es-ES">es-ES</option>
+          <option value="fr-FR">fr-FR</option>
+          <option value="hi-IN">hi-IN</option>
+          <option value="it-IT">it-IT</option>
+          <option value="ko-KR">ko-KR</option>
+          <option value="zh-CN">zh-CN</option>
+          <option value="zh-HK">zh-HK</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="record-raw" checked> Save raw readings</label>
+      <button class="btn-send" onclick="reloadActivity()">Restart with settings</button>
+      <span class="note">The activity reads only the first config, so changes restart it. It needs a phone's motion sensors: on a computer it asks you to use a phone.</span>
+      <details>
+        <summary>Settings sent to the activity (editable JSON)</summary>
+        <textarea id="settings-json" spellcheck="false"></textarea>
+      </details>
+    </div>
+  </div>
+  <div id="main">
+    <div id="game-panel">
+      <iframe id="game" src="http://localhost:3002"></iframe>
+    </div>
+    <div id="data-panel">
+      <div class="tab-bar">
+        <div class="tab active" data-tab="scores">Scores</div>
+        <div class="tab" data-tab="slices">Recordings</div>
+        <div class="tab" data-tab="raw">Raw JSON</div>
+        <div class="tab" data-tab="log">Log</div>
+      </div>
+      <div class="tab-content" id="tab-scores">
+        <div class="no-data">Waiting for game results...</div>
+      </div>
+      <div class="tab-content" id="tab-slices" style="display:none">
+        <div class="no-data">Waiting for game results...</div>
+      </div>
+      <div class="tab-content" id="tab-raw" style="display:none">
+        <div class="no-data">Waiting for game results...</div>
+      </div>
+      <div class="tab-content" id="tab-log" style="display:none">
+        <div id="log-panel"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =================================================================
+    // Tremor Test Harness
+    //
+    // The activity reads the first config message from its parent and ignores
+    // later ones, so the harness reloads the iframe to apply new settings:
+    //   - e.data.configuration.language
+    //   - e.data.activity.settings: positions, hands, hand_order, duration_s,
+    //     record_raw
+    //   - e.data.noBack, e.data.forward
+    //
+    // The activity posts results with:
+    //   - static_data: task_version, input, device, settings, hands,
+    //     recordings_planned/completed/skipped, low_quality, retries,
+    //     interruptions, sensor
+    //   - temporal_slices[]: one per recording (item, level, type = recorded,
+    //     value = accel_rms, duration, hand, position, retries, samples,
+    //     median_interval_ms, max_gap_ms, low_quality, accel_source, gravity,
+    //     accel_* and gyro_* measures, raw accel and gyro with record_raw)
+    //   - done, forward, clickBack
+    // See DATA_DICTIONARY.md for the full payload.
+    // =================================================================
+
+    var lastResult = null;
+
+    var PRESETS = {
+      default: {},
+      quick: { positions: ['in_lap'], hands: 'left', duration_s: 5 },
+      all: { positions: ['in_lap', 'at_shoulder', 'elbow_bent', 'touch_nose', 'queen_wave'] },
+      right: { hands: 'right' },
+      long: { duration_s: 30 }
+    };
+
+    function applyPreset(name) {
+      document.getElementById('settings-json').value = JSON.stringify(PRESETS[name], null, 2);
+      document.querySelectorAll('.btn-preset').forEach(function(b) {
+        b.classList.toggle('active', b.getAttribute('data-preset') === name);
+      });
+    }
+    document.querySelectorAll('.btn-preset').forEach(function(b) {
+      b.addEventListener('click', function() { applyPreset(b.getAttribute('data-preset')); reloadActivity(); });
+    });
+    document.getElementById('lang-select').addEventListener('change', reloadActivity);
+    applyPreset('default');
+
+    // --- Iframe / PostMessage -----------------------------------------
+    function getIframe() {
+      return document.getElementById('game');
+    }
+
+    function sendConfig() {
+      var lang = document.getElementById('lang-select').value;
+      var settings;
+      try {
+        settings = JSON.parse(document.getElementById('settings-json').value);
+      } catch (err) {
+        log('Settings JSON is invalid: ' + err.message);
+        return;
+      }
+      settings.record_raw = document.getElementById('record-raw').checked;
+      var config = {
+        configuration: { language: lang },
+        activity: { id: 'harness-tremor', name: 'Tremor', spec: 'lamp.tremor', settings: settings },
+        noBack: false,
+        forward: false
+      };
+      getIframe().contentWindow.postMessage(config, '*');
+      log('Sent config: lang=' + lang + ', ' + JSON.stringify(settings).substring(0, 120));
+    }
+
+    function reloadActivity() {
+      var port = document.getElementById('port-select').value;
+      getIframe().src = 'http://localhost:' + port;
+      log('Reloading activity on port ' + port);
+    }
+
+    window.addEventListener('message', function(e) {
+      if (e.source !== getIframe().contentWindow) return;
+      var data;
+      try {
+        data = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
+      } catch (err) {
+        log('Non-JSON message: ' + String(e.data).substring(0, 100));
+        return;
+      }
+      if (!data || (!data.temporal_slices && !data.static_data)) {
+        log('Non-result message: ' + JSON.stringify(data).substring(0, 100));
+        return;
+      }
+      lastResult = data;
+      log('Game result received' + (data.clickBack ? ' (back nav)' : data.done ? ' (complete)' : ''));
+      renderScoresTab(data);
+      renderSlicesTab(data);
+      renderRawTab(data);
+    });
+
+    document.getElementById('game').addEventListener('load', function() {
+      log('iframe loaded, sending config...');
+      sendConfig();
+    });
+
+    document.getElementById('port-select').addEventListener('change', reloadActivity);
+
+    // --- Scores Tab ---------------------------------------------------
+    function fmt(v, unit) {
+      return v === null || v === undefined ? null : v + (unit || '');
+    }
+
+    function renderScoresTab(data) {
+      var s = data.static_data || {};
+      var settings = s.settings || {};
+      var html = '';
+
+      html += sectionTitle('Session');
+      html += '<div class="score-grid">';
+      html += scoreCard('Task Version', s.task_version, false);
+      html += scoreCard('Input', s.input, false);
+      var d = s.device || {};
+      html += scoreCard('Device', [d.type, d.os, d.os_version].filter(Boolean).join(' '), false);
+      html += scoreCard('Screen', d.screen_width ? d.screen_width + '\u00d7' + d.screen_height : null, false);
+      html += scoreCard('Recordings', (s.recordings_completed || 0) + ' / ' + s.recordings_planned, true);
+      html += scoreCard('Skipped', s.recordings_skipped, false);
+      html += scoreCard('Hands', (s.hands || []).join(', '), false);
+      html += scoreCard('Positions', (settings.positions || []).join(', '), false);
+      html += scoreCard('Duration', fmt(settings.duration_s, ' s'), false);
+      html += scoreCard('Done', data.done ? 'Yes' : 'No', false);
+      html += scoreCard('Exited Early', data.clickBack ? 'Yes' : 'No', false);
+      html += scoreCard('Retries', s.retries, false);
+      var interruptions = s.interruptions || {};
+      var interruptionsText = Object.keys(interruptions).map(function(k) { return k + ' ' + interruptions[k]; }).join(', ');
+      html += scoreCard('Interruptions', interruptionsText || 0, false);
+      html += scoreCard('Low Quality', s.low_quality, false);
+      html += '</div>';
+
+      if (s.sensor) {
+        var hz = s.sensor.median_interval_ms ? Math.round(1000 / s.sensor.median_interval_ms) + ' Hz' : null;
+        html += sectionTitle('Sensor');
+        html += '<div class="score-grid">';
+        html += scoreCard('Samples', s.sensor.samples, false);
+        html += scoreCard('Rate', hz, false);
+        html += scoreCard('Max Gap', fmt(s.sensor.max_gap_ms, ' ms'), false);
+        html += '</div>';
+      }
+      document.getElementById('tab-scores').innerHTML = html;
+    }
+
+    // --- Recordings Tab -----------------------------------------------
+    function renderSlicesTab(data) {
+      var slices = data.temporal_slices || [];
+      if (slices.length === 0) {
+        document.getElementById('tab-slices').innerHTML = '<div class="no-data">No recordings</div>';
+        return;
+      }
+      var html = '<table class="data"><thead><tr><th>#</th><th>Hand</th><th>Position</th><th>Done</th>' +
+        '<th title="Acceleration RMS, 3-15 Hz, in g">Accel RMS</th><th>Peak Hz</th><th title="Share of power from 3 to 7 Hz">3-7 Hz</th><th title="Share of power within 0.5 Hz of the peak">Rhythm</th>' +
+        '<th title="Rotation RMS, 3-15 Hz, in rad/s">Gyro RMS</th><th>Gyro Hz</th><th>Samples</th><th>Max gap</th><th>Retries</th></tr></thead><tbody>';
+      slices.forEach(function(t) {
+        if (t.type === 'manual_exit') {
+          html += '<tr style="color:#666"><td colspan="13">Exit</td></tr>';
+          return;
+        }
+        var cell = function(v, unit) { return '<td>' + (v === null || v === undefined ? '\u2014' : esc(v) + (unit || '')) + '</td>'; };
+        html += '<tr' + (t.low_quality ? ' title="Low quality: check gaps and rate" style="color:#ffb74d"' : '') + '>' +
+          '<td style="color:#4fc3f7; font-weight:700">' + esc(t.level) + '</td>' +
+          cell(t.hand) +
+          cell(t.position) +
+          '<td style="color:' + (t.type ? '#4caf50' : '#e57373') + '">' + (t.type ? 'Yes' : 'Skipped') + '</td>' +
+          cell(t.accel_rms) +
+          cell(t.accel_peak_hz) +
+          cell(t.accel_share_3_7) +
+          cell(t.accel_peak_share) +
+          cell(t.gyro_rms) +
+          cell(t.gyro_peak_hz) +
+          cell(t.samples) +
+          cell(t.max_gap_ms, ' ms') +
+          cell(t.retries) +
+          '</tr>';
+      });
+      html += '</tbody></table>';
+      document.getElementById('tab-slices').innerHTML = html;
+    }
+
+    // --- Raw / Log ----------------------------------------------------
+    function renderRawTab(data) {
+      document.getElementById('tab-raw').innerHTML = '<pre class="json-view">' + syntaxHighlight(JSON.stringify(data, null, 2)) + '</pre>';
+    }
+
+    function log(msg) {
+      var el = document.getElementById('log-panel');
+      el.insertAdjacentHTML('beforeend', '<div class="log-entry"><span class="log-time">' + new Date().toLocaleTimeString() + '</span> <span class="log-msg">' + esc(msg) + '</span></div>');
+      el.scrollTop = el.scrollHeight;
+    }
+
+    // --- Tabs / Panel / Device preview -------------------------------
+    document.querySelectorAll('.tab').forEach(function(t) {
+      t.addEventListener('click', function() {
+        var tabName = t.getAttribute('data-tab');
+        document.querySelectorAll('.tab').forEach(function(tb) { tb.classList.remove('active'); });
+        document.querySelectorAll('.tab-content').forEach(function(c) { c.style.display = 'none'; });
+        t.classList.add('active');
+        document.getElementById('tab-' + tabName).style.display = 'block';
+      });
+    });
+
+    function togglePanel() {
+      document.getElementById('data-panel').classList.toggle('hidden');
+      if (document.getElementById('device-select').value !== 'desktop') {
+        setTimeout(applyDevicePreview, 50);
+      }
+    }
+
+    function applyDevicePreview() {
+      var val = document.getElementById('device-select').value;
+      var panel = document.getElementById('game-panel');
+      if (val === 'desktop') {
+        panel.classList.remove('device-preview');
+        panel.style.removeProperty('--device-w');
+        panel.style.removeProperty('--device-h');
+        panel.style.removeProperty('--device-scale');
+      } else {
+        var parts = val.split('x');
+        var devW = parseInt(parts[0], 10);
+        var devH = parseInt(parts[1], 10);
+        var availH = panel.clientHeight - 60;
+        var availW = panel.clientWidth - 60;
+        var scale = Math.min(1, availH / (devH + 24), availW / (devW + 24));
+        panel.classList.add('device-preview');
+        panel.style.setProperty('--device-w', devW + 'px');
+        panel.style.setProperty('--device-h', devH + 'px');
+        panel.style.setProperty('--device-scale', scale.toFixed(3));
+      }
+      log('Device preview: ' + (val === 'desktop' ? 'off' : val));
+    }
+
+    document.getElementById('device-select').addEventListener('change', applyDevicePreview);
+    window.addEventListener('resize', function() {
+      if (document.getElementById('device-select').value !== 'desktop') applyDevicePreview();
+    });
+
+    function clearData() {
+      lastResult = null;
+      document.getElementById('tab-scores').innerHTML = '<div class="no-data">Waiting for game results...</div>';
+      document.getElementById('tab-slices').innerHTML = '<div class="no-data">Waiting for game results...</div>';
+      document.getElementById('tab-raw').innerHTML = '<div class="no-data">Waiting for game results...</div>';
+      document.getElementById('log-panel').innerHTML = '';
+    }
+
+    // --- Helpers ------------------------------------------------------
+    function esc(v) {
+      return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function scoreCard(label, value, highlight, full) {
+      return '<div class="score-card' + (full ? ' full' : '') + '">' +
+        '<div class="score-label">' + esc(label) + '</div>' +
+        '<div class="score-value' + (highlight ? ' highlight' : ' muted') + '">' + (value !== null && value !== undefined && value !== '' ? esc(value) : '—') + '</div></div>';
+    }
+    function sectionTitle(text) { return '<div class="section-title">' + esc(text) + '</div>'; }
+    function syntaxHighlight(json) {
+      json = json.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      json = json.replace(/"([^"]+)":/g, '<span class="json-key">"$1"</span>:');
+      json = json.replace(/: "(.*?)"/g, ': <span class="json-string">"$1"</span>');
+      json = json.replace(/: (-?\d+\.?\d*)/g, ': <span class="json-number">$1</span>');
+      json = json.replace(/: (true|false)/g, ': <span class="json-bool">$1</span>');
+      json = json.replace(/: (null)/g, ': <span class="json-null">null</span>');
+      return json;
+    }
+  </script>
+</body>
+</html>
