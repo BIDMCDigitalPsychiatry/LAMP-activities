@@ -1,5 +1,6 @@
 import { describe, expect, test } from "@jest/globals";
-import { E, N, S, W, generateMaze, wallSegments } from "./maze";
+import { CANDIDATES, E, N, S, W, carve, generateMaze, mazeStats, shortestPath, wallSegments } from "./maze";
+import { mazeSeeds } from "./random";
 
 const OPEN = [
   { bit: N, dc: 0, dr: -1 },
@@ -69,6 +70,50 @@ describe("generateMaze", () => {
   test("the same seed gives the same maze, and different seeds differ", () => {
     expect(generateMaze(6, 8, 5).walls).toEqual(generateMaze(6, 8, 5).walls);
     expect(generateMaze(6, 8, 5).walls).not.toEqual(generateMaze(6, 8, 6).walls);
+  });
+});
+
+// Walls for a grid with passages between the given [col, row] pairs.
+function grid(cols: number, rows: number, passages: [number, number][][]): number[] {
+  const walls = new Array(cols * rows).fill(N | E | S | W);
+  for (const [[c1, r1], [c2, r2]] of passages) {
+    const a = OPEN.find((o) => o.dc === c2 - c1 && o.dr === r2 - r1);
+    const b = OPEN.find((o) => o.dc === c1 - c2 && o.dr === r1 - r2);
+    walls[r1 * cols + c1] &= ~a.bit;
+    walls[r2 * cols + c2] &= ~b.bit;
+  }
+  return walls;
+}
+
+describe("difficulty", () => {
+  test("stats for a hand-made maze", () => {
+    // 5x3. The route runs up the middle; a 4-cell dead end leaves the start
+    // going north and another leaves the goal going south.
+    const walls = grid(5, 3, [
+      [[0, 2], [1, 2]], [[1, 2], [2, 2]], [[2, 2], [2, 1]], [[2, 1], [2, 0]], [[2, 0], [3, 0]], [[3, 0], [4, 0]],
+      [[0, 2], [0, 1]], [[0, 1], [0, 0]], [[0, 0], [1, 0]], [[1, 0], [1, 1]],
+      [[4, 0], [4, 1]], [[4, 1], [4, 2]], [[4, 2], [3, 2]], [[3, 2], [3, 1]],
+    ]);
+    const solution = shortestPath(5, 3, walls, { col: 0, row: 2 }, { col: 4, row: 0 });
+    expect(solution).toHaveLength(7);
+    // From either end the first fork is a tie, and the dead end comes first,
+    // so the player walks one cell into it before seeing it end.
+    expect(mazeStats(5, 3, walls, solution)).toEqual({ decision_points: 1, dead_ends: 2, away_steps: 0, decoy_cells: 1 });
+  });
+
+  test("keeps the hardest candidate", () => {
+    const maze = generateMaze(7, 10, 77);
+    const start = { col: 0, row: 9 };
+    const goal = { col: 6, row: 0 };
+    for (const seed of mazeSeeds(77, CANDIDATES)) {
+      const walls = carve(7, 10, start, seed);
+      const stats = mazeStats(7, 10, walls, shortestPath(7, 10, walls, start, goal));
+      expect(stats.decoy_cells).toBeLessThanOrEqual(maze.stats.decoy_cells);
+    }
+  });
+
+  test("hard mazes have dead ends that can't be ruled out at a glance", () => {
+    for (let seed = 1; seed <= 20; seed++) expect(generateMaze(9, 13, seed).stats.decoy_cells).toBeGreaterThan(0);
   });
 });
 
