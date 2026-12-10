@@ -1,31 +1,19 @@
-/**
- * @file   index.tsx
- * @brief  Intial component for the react app
- * @date   Feb , 2020
- * @author ZCO Engineer
- * @copyright (c) 2020, ZCO
- */
-import "bootstrap/dist/css/bootstrap.min.css"
-import * as React from 'react';
-import * as ReactDOM from 'react-dom';
-import { AppContainer } from "react-hot-loader";
-import  Layout from "./containers/Layout";
+import "./index.css";
+import * as React from "react";
+import { createRoot } from "react-dom/client";
+import App from "./App";
+import i18n from "./i18n";
+import { isFirstConfig } from "./messages";
 
-const eventMethod = !!window.addEventListener ? "addEventListener" : "attachEvent"
-const eventer = window[eventMethod]
-const messageEvent = eventMethod === "attachEvent" ? "onmessage" : "message"
+let root: ReturnType<typeof createRoot> | null = null;
 
-eventer(
-    messageEvent, (e : any) => {    
-		ReactDOM.render(
-      <AppContainer>
-        <Layout 
-        data={e.data}
-          />
-      </AppContainer>, 		  
-		  document.getElementById("root")
-		);
-    },
-    false
-)
-
+// Start once the dashboard sends the activity settings.
+window.addEventListener("message", (e: MessageEvent) => {
+  if (!isFirstConfig(e, root !== null)) return;
+  const rootElement = document.getElementById("root");
+  if (!rootElement) return;
+  // Set the language before the first render, so there's no flash of English.
+  i18n.changeLanguage(e.data.configuration.language ?? "en-US");
+  root = createRoot(rootElement);
+  root.render(<App data={e.data} />);
+});
