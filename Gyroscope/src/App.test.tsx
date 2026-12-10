@@ -112,3 +112,19 @@ test("the back arrow sends what was done so far, once", async () => {
   expect(posted[0]).toMatchObject({ clickBack: true });
   expect(posted[0].temporal_slices).toEqual([expect.objectContaining({ item: 0 }), { type: "manual_exit", value: true }]);
 });
+
+test("a computer whose browser can ask for motion access still starts with the mouse", () => {
+  const original = (window as any).DeviceOrientationEvent;
+  (window as any).DeviceOrientationEvent = Object.assign(function DeviceOrientationEvent() {}, {
+    requestPermission: () => Promise.resolve("granted"),
+  });
+  try {
+    act(() => mount(<App data={{ configuration: { language: "en-US" }, activity: { settings } }} />));
+    click("Next");
+    expect(container.textContent).not.toContain("Allow motion access");
+    click("Start Game");
+    expect(container.textContent).toContain("Set 1 of 1");
+  } finally {
+    (window as any).DeviceOrientationEvent = original;
+  }
+});

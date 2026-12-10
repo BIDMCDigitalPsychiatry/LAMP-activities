@@ -148,7 +148,8 @@ export default function App({ data }: { data: any }) {
         <Box className={classes.page}>
           <p>{instruction}</p>
           {isMobile && sensor.status === "unavailable" && <p className={classes.note}>{t("MOTION_UNAVAILABLE")}</p>}
-          {sensor.status === "needs-permission" ? (
+          {/* Desktop Safari also asks for motion permission; computers don't use tilt. */}
+          {isMobile && sensor.status === "needs-permission" ? (
             <Fab variant="extended" className={classes.button} onClick={sensor.requestPermission}>
               <Typography variant="h6">{t("PERMISSION")}</Typography>
             </Fab>
