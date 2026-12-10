@@ -174,7 +174,9 @@
     //     timed_out, pauses, sensor (tilt only)
     //   - temporal_slices[]: one per maze (item, level = maze number,
     //     type = reached the goal, value = time in ms or null, cols, rows, seed,
-    //     route_length, distance, wall_hits, reaction_time, pauses, timed_out, path)
+    //     route_length, decision_points, dead_ends, away_steps, decoy_cells,
+    //     distance, wall_hits, wrong_turns, off_route_cells, reaction_time,
+    //     pauses, timed_out, path)
     //   - done, forward, clickBack
     // See DATA_DICTIONARY.md for the full payload.
     // =================================================================
@@ -298,6 +300,8 @@
       var pausesText = Object.keys(pauses).map(function(k) { return k + ' ' + pauses[k]; }).join(', ');
       html += scoreCard('Pauses', pausesText || 0, false);
       html += scoreCard('Mean Wall Hits', s.mean_wall_hits, false);
+      html += scoreCard('Mean Wrong Turns', s.mean_wrong_turns, false);
+      html += scoreCard('Mean Decoy Cells', mean(mazes.map(function(t) { return t.decoy_cells; }), 1), false);
       html += scoreCard('Mean Route / Distance', fmt(mean(mazes.map(function(t) { return t.distance ? t.route_length / t.distance : null; }), 2)), false);
       html += '</div>';
 
@@ -321,10 +325,10 @@
         document.getElementById('tab-slices').innerHTML = '<div class="no-data">No mazes</div>';
         return;
       }
-      var html = '<table class="data"><thead><tr><th>#</th><th>Size</th><th>Goal</th><th>Time</th><th>RT</th><th>Route</th><th>Rolled</th><th>Hits</th><th>Pauses</th></tr></thead><tbody>';
+      var html = '<table class="data"><thead><tr><th>#</th><th>Size</th><th>Goal</th><th>Time</th><th>RT</th><th title="Cells off the route a greedy player walks">Decoys</th><th>Route</th><th>Rolled</th><th>Hits</th><th>Wrong turns</th><th>Pauses</th></tr></thead><tbody>';
       slices.forEach(function(t) {
         if (t.type === 'manual_exit') {
-          html += '<tr style="color:#666"><td colspan="9">Exit</td></tr>';
+          html += '<tr style="color:#666"><td colspan="11">Exit</td></tr>';
           return;
         }
         var cell = function(v, unit) { return '<td>' + (v === null || v === undefined ? '\u2014' : esc(v) + (unit || '')) + '</td>'; };
@@ -334,9 +338,11 @@
           '<td style="color:' + (t.type ? '#4caf50' : '#e57373') + '">' + (t.timed_out ? 'Timed out' : t.type ? 'Yes' : 'No') + '</td>' +
           cell(seconds(t.value)) +
           cell(t.reaction_time, ' ms') +
+          cell(t.decoy_cells) +
           cell(t.route_length) +
           cell(t.distance) +
           cell(t.wall_hits) +
+          cell(t.wrong_turns) +
           cell(t.pauses) +
           '</tr>';
       });
