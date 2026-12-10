@@ -11,9 +11,12 @@ This document describes `task_version: 2`. Version 1 is covered at the end.
 | `tilt` | Phones with motion sensors. The ball rolls toward the lowered side of the phone, faster the further the phone is tilted from how it was held when the maze started (averaged over 250 ms). Tilts under 1.5° are ignored, so a steady hand keeps the ball still; full speed is reached at 20° (at sensitivity 1). Tilt is measured from the direction of gravity, so it works the same at any hold angle, and it follows the screen's orientation. Tapping the maze recalibrates |
 | `mouse` | Computers. The ball rolls toward the mouse while the button is held down |
 | `keyboard` | Computers. The arrow keys roll the ball, diagonally when two are held |
-| `touch`, `pen` | Phones without motion sensors, or where permission was denied. The ball rolls toward the finger or stylus while it touches the screen |
+| `touch`, `pen` | Phones with `input: "drag"`, or without motion sensors, or where permission was denied. The ball rolls toward the finger or stylus while it touches the screen |
+| `both` | Phones with `input: "both"`. Tilt as above, but while a finger touches the screen the ball follows the finger instead; when the finger lifts, tilt takes over again. Tapping doesn't recalibrate, since a touch starts a drag |
 
-The input mode is fixed when the participant taps Start Game. `static_data.input` records it. On a computer, it's whichever of the mouse or keyboard was used first.
+On phones, the `input` setting chooses between tilt (`"tilt"`, the default), dragging (`"drag"`) or both (`"both"`). `"tilt"` and `"both"` fall back to dragging when the phone has no motion sensor or permission is denied. Computers always use the mouse or keyboard.
+
+The input mode is fixed when the participant taps Start Game. `static_data.input` records it. On a computer, it's whichever of the mouse or keyboard was used first. With `"both"`, `input_distance` shows how far the ball rolled under each input, so you can tell which one the participant actually used.
 
 Speeds are in cells per second, so control feels the same at every maze size. The ball never goes faster than 4 cells/s (3 cells/s with the keys), and its speed eases toward the input over about 120 ms, like a rolling ball. The screen is kept awake during tilt sessions where the browser allows it.
 
@@ -96,6 +99,7 @@ A maze not finished within `max_maze_ms` of active time ends as timed out. "Time
 | `mazes` | integer | 6 | Number of mazes (1–20) |
 | `difficulty` | string | `"progressive"` | `"progressive"`, `"easy"`, `"medium"` or `"hard"`. See Mazes |
 | `maze_set` | string | `"random"` | `"random"`, or a fixed set: `"A"`, `"B"`, `"C"` or `"D"` |
+| `input` | string | `"tilt"` | Phones only: `"tilt"`, `"drag"` or `"both"`. See Input |
 | `tilt_sensitivity` | number | 1 | Multiplies the speed per degree of tilt (0.25–4); full speed is reached at 20° ÷ sensitivity |
 | `max_maze_ms` | integer | 120000 | Active time allowed per maze (10000–600000) |
 | `record_paths` | boolean | false | Save each maze's ball path |
@@ -109,7 +113,7 @@ The dashboard doesn't have a settings form for the Maze yet, so until it does, e
 
 Cells are sized to fit the game area: a margin of 4% of the smaller side (at least 12 px), plus 64 px at the bottom for the maze counter. The ball's radius is 0.28 cells and walls are 0.12 cells thick, so the ball has room to pass through every corridor. Walls act as rounded bars: the ball slides along them and rolls around their ends.
 
-Positions in the data are in cells, measured from the maze's top-left corner, with x to the right and y down.
+Positions in the data are in cells, measured from the maze's top-left corner, with x to the right and y down. Each maze's `cell_px` records how big a cell was on screen, since steering a smaller maze takes finer movements.
 
 ## Payload Structure
 
@@ -117,7 +121,7 @@ Positions in the data are in cells, measured from the maze's top-left corner, wi
 {
   "timestamp": 1796600000000,
   "duration": 312000,
-  "static_data": { "task_version": 2, "input": "tilt", "settings": { ... }, "seed": 1849201733, ... },
+  "static_data": { "task_version": 2, "input": "tilt", "device": { ... }, "settings": { ... }, "seed": 1849201733, ... },
   "temporal_slices": [ ... ],
   "done": true
 }
@@ -138,7 +142,8 @@ Positions in the data are in cells, measured from the maze's top-left corner, wi
 | Field | Type | Description |
 |-------|------|-------------|
 | `task_version` | integer | `2` |
-| `input` | string | `"tilt"`, `"mouse"`, `"keyboard"`, `"touch"` or `"pen"` |
+| `input` | string | `"tilt"`, `"both"`, `"mouse"`, `"keyboard"`, `"touch"` or `"pen"` |
+| `device` | object | See below |
 | `settings` | object | The settings actually used, after defaults and limits were applied |
 | `seed` | integer | The session's seed. Each maze's seed is derived from it |
 | `total_mazes` | integer | Mazes in the session |
@@ -149,8 +154,18 @@ Positions in the data are in cells, measured from the maze's top-left corner, wi
 | `mean_wall_hits` | number or null | Mean `wall_hits` per maze played, to 1 decimal |
 | `mean_wrong_turns` | number or null | Mean `wrong_turns` per maze played, to 1 decimal |
 | `pauses` | object | Pauses by reason, for example `{ "hidden": 1 }` |
-| `sensor` | object | Tilt only. See below |
+| `input_distance` | object | Only when the `input` setting is `"both"`. Cells rolled under each input across the session, for example `{ "tilt": 41.2, "touch": 12.5 }` |
+| `sensor` | object | Tilt and `"both"` only. See below |
 | `correct_answers`, `wrong_answers`, `total_questions`, `score`, `point` | integer | Standard LAMP summary fields: mazes completed, mazes timed out, mazes played, the percentage of played mazes completed, and mazes completed |
+
+`device` is what the browser reports about the device. There is no model name or other identifying detail:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `type` | string | `"phone"`, `"tablet"` or `"computer"` |
+| `os` | string or null | Operating system, for example `"iOS"` or `"Android"` |
+| `os_version` | string or null | Operating system version, for example `"17.2"`. Some browsers report a fixed value instead: macOS always shows `"10.15.7"`, and Chrome on Android may show `"10"` |
+| `screen_width`, `screen_height` | integer | The screen's size in CSS pixels |
 
 `sensor` describes the orientation readings, so tilt data can be checked for quality:
 
@@ -184,6 +199,7 @@ One entry per maze that was finished or timed out. A maze the participant leaves
   "wall_hits": 4,
   "wrong_turns": 2,
   "off_route_cells": 3,
+  "cell_px": 41.6,
   "reaction_time": 412,
   "pauses": 0
 }
@@ -204,6 +220,8 @@ One entry per maze that was finished or timed out. A maze the participant leaves
 | `wall_hits` | integer | Times the ball hit a wall at more than 0.5 cells/s after not touching one. Sliding along a wall doesn't count |
 | `wrong_turns` | integer | Times the ball went from a cell on the route into one off it. The ball enters a cell once its center is 0.2 cells inside it, so brushing past an opening doesn't count |
 | `off_route_cells` | integer | Different cells off the route the ball entered |
+| `cell_px` | number | Size of a cell on screen in CSS pixels, to 1 decimal, when the maze ended |
+| `input_distance` | object | Only when the `input` setting is `"both"`. Cells rolled under each input on this maze, to 2 decimals. Inputs that didn't move the ball are left out |
 | `reaction_time` | integer or null | ms from go to movement onset. `null` if the ball never moved |
 | `pauses` | integer | Times the game paused during this maze |
 | `timed_out` | boolean | Present, and `true`, only when the maze timed out |
@@ -225,7 +243,8 @@ Added when the participant leaves early with the back or forward arrow.
 | Route finding | `wrong_turns`, `off_route_cells` | Wrong turns per maze, and how far into side branches they went. Use `decoy_cells` as a covariate for how misleading the maze was |
 | Planning before moving | `reaction_time` | Longer times may mean the participant traced the route before starting |
 | Directness | `route_length ÷ distance` | Near 1 means the ball rolled straight along the route. Corners cut short can push it slightly above 1; lower values mean wrong turns or backtracking. With `record_paths`, the path shows where |
-| Motor control | `wall_hits`, `reaction_time` | Tilt makes the ball harder to control than a finger or the mouse |
+| Motor control | `wall_hits`, `reaction_time` | Tilt makes the ball harder to control than a finger or the mouse. Compare within one `input`, and consider `cell_px` and `device` |
+| Input preference | `input_distance` | With `"both"`, the share of distance rolled by tilt shows which input the participant chose |
 | Practice effects | `value` across sessions | Fixed sets repeat the same mazes, so later sessions may be faster from memory. With `"random"`, compare mazes of the same size |
 
 Leave timed-out mazes out of time analyses. Many pauses, few sensor samples or long sensor gaps suggest a session to check before analysis.
