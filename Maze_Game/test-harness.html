@@ -108,6 +108,7 @@
       <button class="btn-preset" data-preset="medium">Medium</button>
       <button class="btn-preset" data-preset="hard">Hard</button>
       <button class="btn-preset" data-preset="setA">Set A</button>
+      <button class="btn-preset" data-preset="both">Tilt + drag</button>
       <button class="btn-preset" data-preset="legacy">First version: level 12</button>
       <label>Language:
         <select id="lang-select">
@@ -170,13 +171,13 @@
     //   - e.data.noBack, e.data.forward
     //
     // The activity posts results with:
-    //   - static_data: task_version, input, settings, seed, summary scores,
-    //     timed_out, pauses, sensor (tilt only)
+    //   - static_data: task_version, input, device, settings, seed, summary
+    //     scores, timed_out, pauses, input_distance ("both" only), sensor (tilt)
     //   - temporal_slices[]: one per maze (item, level = maze number,
     //     type = reached the goal, value = time in ms or null, cols, rows, seed,
     //     route_length, decision_points, dead_ends, away_steps, decoy_cells,
     //     distance, wall_hits, wrong_turns, off_route_cells, reaction_time,
-    //     pauses, timed_out, path)
+    //     cell_px, input_distance ("both" only), pauses, timed_out, path)
     //   - done, forward, clickBack
     // See DATA_DICTIONARY.md for the full payload.
     // =================================================================
@@ -190,6 +191,7 @@
       medium: { mazes: 3, difficulty: 'medium' },
       hard: { mazes: 3, difficulty: 'hard' },
       setA: { mazes: 6, maze_set: 'A' },
+      both: { mazes: 3, input: 'both' },
       legacy: { level: 12 }
     };
 
@@ -289,6 +291,12 @@
       html += '<div class="score-grid">';
       html += scoreCard('Task Version', s.task_version, false);
       html += scoreCard('Input', s.input, false);
+      var d = s.device || {};
+      html += scoreCard('Device', [d.type, d.os, d.os_version].filter(Boolean).join(' '), false);
+      html += scoreCard('Screen', d.screen_width ? d.screen_width + '\u00d7' + d.screen_height : null, false);
+      if (s.input_distance) {
+        html += scoreCard('Distance by Input', Object.keys(s.input_distance).map(function(k) { return k + ' ' + s.input_distance[k]; }).join(', '), false);
+      }
       html += scoreCard('Mazes', (s.mazes_completed || 0) + ' / ' + s.total_mazes, true);
       html += scoreCard('Mean Time', seconds(s.mean_time_ms), true);
       html += scoreCard('Maze Set', settings.maze_set + ' (seed ' + s.seed + ')', false);
@@ -325,10 +333,10 @@
         document.getElementById('tab-slices').innerHTML = '<div class="no-data">No mazes</div>';
         return;
       }
-      var html = '<table class="data"><thead><tr><th>#</th><th>Size</th><th>Goal</th><th>Time</th><th>RT</th><th title="Cells off the route a greedy player walks">Decoys</th><th>Route</th><th>Rolled</th><th>Hits</th><th>Wrong turns</th><th>Pauses</th></tr></thead><tbody>';
+      var html = '<table class="data"><thead><tr><th>#</th><th>Size</th><th>Goal</th><th>Time</th><th>RT</th><th title="Cells off the route a greedy player walks">Decoys</th><th>Route</th><th>Rolled</th><th>Hits</th><th>Wrong turns</th><th title="Cell size on screen, CSS px">Cell px</th><th>Pauses</th></tr></thead><tbody>';
       slices.forEach(function(t) {
         if (t.type === 'manual_exit') {
-          html += '<tr style="color:#666"><td colspan="11">Exit</td></tr>';
+          html += '<tr style="color:#666"><td colspan="12">Exit</td></tr>';
           return;
         }
         var cell = function(v, unit) { return '<td>' + (v === null || v === undefined ? '\u2014' : esc(v) + (unit || '')) + '</td>'; };
@@ -343,6 +351,7 @@
           cell(t.distance) +
           cell(t.wall_hits) +
           cell(t.wrong_turns) +
+          cell(t.cell_px) +
           cell(t.pauses) +
           '</tr>';
       });
