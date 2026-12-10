@@ -2,17 +2,19 @@ name: Build Activities
 on: 
   push:
     branches: [master]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v2
-      - uses: actions/setup-node@v2
+      - uses: actions/checkout@0717577d45739eb3c851188b29f50ed6c0b2194e # v2.8.0
+      - uses: actions/setup-node@7c12f8017d5436eb855f1ed4399f037a36fbd9e8 # v2.5.2
         with:
           node-version: '16'
       - run: |
           ./build.sh
-      - uses: JamesIves/github-pages-deploy-action@4.1.0
+      - uses: JamesIves/github-pages-deploy-action@3dbacc7e69578703f91f077118b3475862cb09b8 # 4.1.0
         with:
           branch: dist
           folder: dist
