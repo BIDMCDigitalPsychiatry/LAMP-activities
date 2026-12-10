@@ -4,6 +4,7 @@ import { createRoot, Root } from "react-dom/client";
 import { act } from "react-dom/test-utils";
 import App from "./App";
 import { cellCenter } from "./game/maze";
+import { toScreen } from "./game/layout";
 import { fakeCanvas, firstMaze } from "./testUtils";
 
 // Plays the activity in phone mode, steering with simulated orientation
@@ -83,13 +84,37 @@ async function wait(ms: number) {
   });
 }
 
-async function start() {
-  act(() => mount(<App data={{ configuration: { language: "en-US" }, activity: { settings } }} />));
+async function start(extra: object = {}) {
+  act(() => mount(<App data={{ configuration: { language: "en-US" }, activity: { settings: { ...settings, ...extra } } }} />));
   click("Next");
   await wait(50); // first readings arrive
   click("Start Game");
   click("Start");
   await wait(400); // calibration
+}
+
+function finger(type: string, at: { x: number; y: number }) {
+  const e = new MouseEvent(type, { clientX: at.x, clientY: at.y, bubbles: true });
+  Object.defineProperty(e, "pointerType", { value: "touch" });
+  Object.defineProperty(e, "pointerId", { value: 7 });
+  Object.defineProperty(e, "timeStamp", { value: performance.now() });
+  act(() => {
+    container.querySelector("canvas").dispatchEvent(e);
+  });
+}
+
+// Drags the ball along the route with a finger.
+async function dragAlong(cells: { x: number; y: number }[]) {
+  finger("pointerdown", toScreen(L, cells[0]));
+  for (const p of cells.slice(1)) {
+    finger("pointermove", toScreen(L, p));
+    for (let i = 0; i < 40; i++) {
+      await wait(25);
+      const ball = canvas.ball(L);
+      if (ball && Math.hypot(ball.x - p.x, ball.y - p.y) < 0.35) break;
+    }
+  }
+  finger("pointerup", toScreen(L, cells[cells.length - 1]));
 }
 
 // Tilts toward each cell on the route in turn, from where the phone was held.
@@ -120,6 +145,7 @@ test("tilting the phone rolls the ball through the maze", async () => {
   expect(posted).toHaveLength(1);
   const { static_data, temporal_slices } = posted[0];
   expect(static_data).toMatchObject({ input: "tilt", mazes_completed: 1, pauses: {} });
+  expect(static_data.input_distance).toBeUndefined();
   expect(static_data.sensor.calibrations).toEqual([expect.objectContaining({ reason: "maze", x: 0, y: 30 })]);
   expect(static_data.sensor.samples).toBeGreaterThan(50);
   expect(static_data.sensor.median_interval_ms).toBeGreaterThan(0);
@@ -160,3 +186,30 @@ test("tapping the maze recenters", async () => {
   });
   expect(posted[0].static_data.sensor.calibrations.map((c: any) => c.reason)).toEqual(["maze", "recenter"]);
 });
+
+test("with both inputs, a finger drag takes over from tilt, and each input's distance is recorded", async () => {
+  await start({ input: "both" });
+  await tiltAlong(route.slice(1, 3));
+  await dragAlong(route.slice(2));
+  await wait(1100);
+
+  const { static_data, temporal_slices } = posted[0];
+  expect(static_data).toMatchObject({ input: "both", mazes_completed: 1 });
+  expect(static_data.sensor.samples).toBeGreaterThan(0);
+  expect(temporal_slices[0].input_distance.tilt).toBeGreaterThan(0.5);
+  expect(temporal_slices[0].input_distance.touch).toBeGreaterThan(0.5);
+  expect(static_data.input_distance).toEqual(temporal_slices[0].input_distance);
+}, 30000);
+
+test("with the drag setting, a phone with a motion sensor drags instead of tilting", async () => {
+  act(() => mount(<App data={{ configuration: { language: "en-US" }, activity: { settings: { ...settings, input: "drag" } } }} />));
+  click("Next");
+  expect(container.textContent).toContain("Drag the blue ball with your finger");
+  click("Start Game");
+  click("Start");
+  await dragAlong(route);
+  await wait(1100);
+  const { static_data } = posted[0];
+  expect(static_data).toMatchObject({ input: "touch", mazes_completed: 1 });
+  expect(static_data.sensor).toBeUndefined();
+}, 30000);

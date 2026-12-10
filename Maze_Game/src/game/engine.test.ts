@@ -237,3 +237,30 @@ test("a detour into a side branch counts as one wrong turn", () => {
   );
   expect(mazeResult(events)).toMatchObject({ type: true, wrong_turns: 1, off_route_cells: 1 });
 });
+
+test("with both inputs, distance is split by the input that moved the ball", () => {
+  const c = context({ mazes: 1, input: "both" });
+  const g = createState();
+  showMaze(g, c);
+  go(g, 1000);
+  const { events } = run(
+    g,
+    c,
+    1000,
+    (e) => !!mazeResult(e),
+    (t) => ({ ...steer(g, t), source: t < 2500 ? "tilt" : "touch" } as Command)
+  );
+  const result = mazeResult(events);
+  expect(result.input_distance.tilt).toBeGreaterThan(0);
+  expect(result.input_distance.touch).toBeGreaterThan(0);
+  expect(result.input_distance.tilt + result.input_distance.touch).toBeCloseTo(result.distance, 1);
+});
+
+test("other sessions don't report distance by input", () => {
+  const c = context({ mazes: 1 });
+  const g = createState();
+  showMaze(g, c);
+  go(g, 1000);
+  const { events } = run(g, c, 1000, (e) => !!mazeResult(e), (t) => ({ ...steer(g, t), source: "tilt" } as Command));
+  expect(mazeResult(events).input_distance).toBeUndefined();
+});

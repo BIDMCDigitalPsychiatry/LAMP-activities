@@ -95,3 +95,20 @@ test("nothing played", () => {
   const payload = buildResults({ ...base, results: [], input: "mouse", session: newSession(), exited: true, fields: {} });
   expect(payload.static_data).toMatchObject({ mazes_played: 0, mean_time_ms: null, mean_wall_hits: null, mean_wrong_turns: null, score: 0 });
 });
+
+test("with both inputs, distance per input is totaled and the sensor is reported", () => {
+  const both = normalizeSettings({ mazes: 3, input: "both" });
+  const payload = buildResults({
+    ...base,
+    settings: both,
+    results: [
+      { ...maze(0, true, 8000, 0), input_distance: { tilt: 4.25, touch: 7.1 } },
+      { ...maze(1, true, 9000, 0), input_distance: { tilt: 2.5 } },
+    ],
+    input: "both",
+    session: newSession(),
+    sensorStats: { count: 500, medianIntervalMs: 16.7, maxGapMs: 30 },
+  });
+  expect(payload.static_data.input_distance).toEqual({ tilt: 6.75, touch: 7.1 });
+  expect(payload.static_data.sensor).toMatchObject({ samples: 500 });
+});

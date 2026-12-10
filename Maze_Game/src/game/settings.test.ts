@@ -7,6 +7,7 @@ describe("normalizeSettings", () => {
       mazes: 6,
       difficulty: "progressive",
       maze_set: "random",
+      input: "tilt",
       tilt_sensitivity: 1,
       max_maze_ms: 120000,
       record_paths: false,
@@ -15,11 +16,12 @@ describe("normalizeSettings", () => {
 
   test("clamps numbers and ignores unknown options", () => {
     expect(
-      normalizeSettings({ mazes: 500, difficulty: "extreme", maze_set: "Z", tilt_sensitivity: 99, max_maze_ms: 5, record_paths: "yes" })
+      normalizeSettings({ mazes: 500, difficulty: "extreme", maze_set: "Z", input: "voice", tilt_sensitivity: 99, max_maze_ms: 5, record_paths: "yes" })
     ).toEqual({
       mazes: LIMITS.mazes,
       difficulty: "progressive",
       maze_set: "random",
+      input: "tilt",
       tilt_sensitivity: 4,
       max_maze_ms: 10000,
       record_paths: false,

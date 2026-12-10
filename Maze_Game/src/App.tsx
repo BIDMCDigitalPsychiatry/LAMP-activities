@@ -8,8 +8,8 @@ import { isMobile } from "react-device-detect";
 import "./i18n";
 import MazeGame, { Mode } from "./components/MazeGame";
 import MazeArt from "./components/MazeArt";
-import { InputMode, MazeResult } from "./game/engine";
-import { buildResults, newSession } from "./game/results";
+import { MazeResult } from "./game/engine";
+import { SessionInput, buildResults, newSession } from "./game/results";
 import { SET_SEEDS, buildSchedule, normalizeSettings } from "./game/settings";
 import { randomSeed } from "./game/random";
 import { useMotionSensor } from "./sensors/useMotionSensor";
@@ -80,7 +80,8 @@ export default function App({ data }: { data: any }) {
   const settings = useMemo(() => normalizeSettings(data?.activity?.settings ?? data?.settings), [data]);
   const seed = useMemo(() => (settings.maze_set === "random" ? randomSeed() : SET_SEEDS[settings.maze_set]), [settings]);
   const schedule = useMemo(() => buildSchedule(settings, seed), [settings, seed]);
-  const sensor = useMotionSensor(isMobile, ["orientation"]);
+  const wantsTilt = isMobile && settings.input !== "drag";
+  const sensor = useMotionSensor(wantsTilt, ["orientation"]);
   const [screen, setScreen] = useState<Screen>("intro");
   // Chosen when the game starts and kept for the whole session.
   const [mode, setMode] = useState<Mode>("pointer");
@@ -90,8 +91,8 @@ export default function App({ data }: { data: any }) {
   const startTime = useRef(Date.now());
   const sent = useRef(false);
 
-  const inputMode = (): InputMode =>
-    mode === "tilt" ? "tilt" : session.current.pointerType ?? (isMobile ? "touch" : "mouse");
+  const inputMode = (): SessionInput =>
+    mode !== "pointer" ? mode : session.current.pointerType ?? (isMobile ? "touch" : "mouse");
 
   const send = (fields: object, exited: boolean) => {
     if (sent.current) return;
@@ -103,7 +104,7 @@ export default function App({ data }: { data: any }) {
       seed,
       input: inputMode(),
       session: session.current,
-      sensorStats: mode === "tilt" ? sensor.source.stats("orientation") : null,
+      sensorStats: mode !== "pointer" ? sensor.source.stats("orientation") : null,
       timestamp: Date.now(),
       duration: Date.now() - startTime.current,
       exited,
@@ -112,9 +113,13 @@ export default function App({ data }: { data: any }) {
     window.parent.postMessage(JSON.stringify(payload), "*");
   };
 
-  const tiltAvailable = isMobile && sensor.status !== "unavailable";
+  const tiltAvailable = wantsTilt && sensor.status !== "unavailable";
   const sensorReady = sensor.status === "streaming";
-  const instruction = tiltAvailable ? t("INSTRUCTION_MOBILE") : isMobile ? t("INSTRUCTION_TOUCH") : t("INSTRUCTION");
+  const instruction = tiltAvailable
+    ? t(settings.input === "both" ? "INSTRUCTION_BOTH" : "INSTRUCTION_MOBILE")
+    : isMobile
+    ? t("INSTRUCTION_TOUCH")
+    : t("INSTRUCTION");
 
   return (
     <div className={classes.root}>
@@ -151,9 +156,9 @@ export default function App({ data }: { data: any }) {
       {screen === "instructions" && (
         <Box className={classes.page}>
           <p>{instruction}</p>
-          {isMobile && sensor.status === "unavailable" && <p className={classes.note}>{t("MOTION_UNAVAILABLE")}</p>}
+          {wantsTilt && sensor.status === "unavailable" && <p className={classes.note}>{t("MOTION_UNAVAILABLE")}</p>}
           {/* Desktop Safari also asks for motion permission; computers don't use tilt. */}
-          {isMobile && sensor.status === "needs-permission" ? (
+          {wantsTilt && sensor.status === "needs-permission" ? (
             <Fab variant="extended" className={classes.button} onClick={sensor.requestPermission}>
               <Typography variant="h6">{t("PERMISSION")}</Typography>
             </Fab>
@@ -164,7 +169,7 @@ export default function App({ data }: { data: any }) {
               variant="extended"
               className={classes.button}
               onClick={() => {
-                setMode(tiltAvailable ? "tilt" : "pointer");
+                setMode(!tiltAvailable ? "pointer" : settings.input === "both" ? "both" : "tilt");
                 setScreen("game");
               }}
             >
@@ -179,7 +184,7 @@ export default function App({ data }: { data: any }) {
           settings={settings}
           schedule={schedule}
           mode={mode}
-          sensor={mode === "tilt" ? sensor.source : null}
+          sensor={mode !== "pointer" ? sensor.source : null}
           sensorStatus={sensor.status}
           session={session}
           onMaze={(r) => {

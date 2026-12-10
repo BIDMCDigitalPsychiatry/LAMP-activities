@@ -2,6 +2,7 @@ import { mazeSeeds } from "./random";
 
 export type Difficulty = "progressive" | "easy" | "medium" | "hard";
 export type MazeSet = "random" | "A" | "B" | "C" | "D";
+export type InputSetting = "tilt" | "drag" | "both";
 
 export interface GameSettings {
   mazes: number;
@@ -10,6 +11,8 @@ export interface GameSettings {
   // "random" gives new mazes every session. A to D are fixed sets, the same
   // for every participant, for alternate forms.
   maze_set: MazeSet;
+  // Phones only. "tilt" and "both" fall back to dragging without a motion sensor.
+  input: InputSetting;
   tilt_sensitivity: number;
   // A maze not finished in this time, excluding pauses, is skipped.
   max_maze_ms: number;
@@ -52,6 +55,7 @@ export function normalizeSettings(raw: any): GameSettings {
     mazes: Math.round(num(count, 6, 1, LIMITS.mazes)),
     difficulty: oneOf(s.difficulty, ["progressive", "easy", "medium", "hard"] as const, "progressive"),
     maze_set: oneOf(s.maze_set, ["random", "A", "B", "C", "D"] as const, "random"),
+    input: oneOf(s.input, ["tilt", "drag", "both"] as const, "tilt"),
     tilt_sensitivity: num(s.tilt_sensitivity, 1, 0.25, 4),
     max_maze_ms: num(s.max_maze_ms, 120000, 10000, 600000),
     record_paths: s.record_paths === true,

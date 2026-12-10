@@ -14,9 +14,9 @@ export type PauseReason = "hidden" | "rotated" | "sensor";
 export type Command =
   | { t: number; kind: "stop" }
   // Target velocity, in cells per second.
-  | { t: number; kind: "velocity"; x: number; y: number }
+  | { t: number; kind: "velocity"; x: number; y: number; source?: InputMode }
   // Point to roll toward, in cells.
-  | { t: number; kind: "follow"; x: number; y: number };
+  | { t: number; kind: "follow"; x: number; y: number; source?: InputMode };
 
 export interface MazeResult extends MazeStats {
   // Maze index, starting at 0
@@ -42,6 +42,8 @@ export interface MazeResult extends MazeStats {
   off_route_cells: number;
   reaction_time: number | null;
   pauses: number;
+  // Only with the "both" input setting: cells rolled under each input
+  input_distance?: Partial<Record<InputMode, number>>;
   timed_out?: true;
   path?: number[][];
 }
@@ -79,6 +81,9 @@ export interface GameState {
   elapsed: number;
   onset: number | null;
   distance: number;
+  // The input of the latest command that moved the ball, and its distance.
+  source: InputMode | null;
+  inputDistance: Partial<Record<InputMode, number>>;
   wallHits: number;
   touching: boolean;
   onRoute: boolean[];
@@ -112,6 +117,8 @@ export const createState = (): GameState => ({
   elapsed: 0,
   onset: null,
   distance: 0,
+  source: null,
+  inputDistance: {},
   wallHits: 0,
   touching: false,
   onRoute: [],
@@ -137,6 +144,8 @@ export function showMaze(g: GameState, c: Context) {
   g.elapsed = 0;
   g.onset = null;
   g.distance = 0;
+  g.source = null;
+  g.inputDistance = {};
   g.wallHits = 0;
   g.touching = false;
   g.onRoute = new Array(g.maze.cols * g.maze.rows).fill(false);
@@ -182,7 +191,10 @@ export function advance(g: GameState, now: number, c: Context): GameEvent[] {
   if (now - g.clock > MAX_CATCH_UP_MS) g.clock = now - MAX_CATCH_UP_MS;
   while (g.clock + STEP_MS <= now) {
     const t = g.clock + STEP_MS;
-    while (g.queue.length && g.queue[0].t <= t) g.command = g.queue.shift() as Command;
+    while (g.queue.length && g.queue[0].t <= t) {
+      g.command = g.queue.shift() as Command;
+      if (g.command.kind !== "stop" && g.command.source) g.source = g.command.source;
+    }
     step(g, c.settings);
     g.clock = t;
     if (g.reached || g.elapsed >= c.settings.max_maze_ms) {
@@ -215,7 +227,9 @@ function step(g: GameState, settings: GameSettings) {
   const contact = normals.length > 0;
   if (contact && !g.touching && impact >= HIT_SPEED) g.wallHits += 1;
   g.touching = contact;
-  g.distance += Math.hypot(pos.x - before.x, pos.y - before.y);
+  const moved = Math.hypot(pos.x - before.x, pos.y - before.y);
+  g.distance += moved;
+  if (g.source) g.inputDistance[g.source] = (g.inputDistance[g.source] ?? 0) + moved;
   g.ball = pos;
   g.steps += 1;
   g.elapsed = (g.steps * 1000) / STEPS_PER_SECOND;
@@ -269,6 +283,7 @@ function finish(g: GameState, c: Context, t: number, events: GameEvent[]) {
       off_route_cells: g.offRoute.size,
       reaction_time: g.onset === null ? null : Math.round(g.onset),
       pauses: g.pauses,
+      ...(c.settings.input === "both" ? { input_distance: roundAll(g.inputDistance) } : {}),
       ...(g.reached ? {} : { timed_out: true as const }),
       ...(c.settings.record_paths ? { path: g.path } : {}),
     },
@@ -290,3 +305,5 @@ function next(g: GameState, c: Context, events: GameEvent[]) {
 }
 
 const round2 = (v: number) => Math.round(v * 100) / 100;
+const roundAll = (o: Partial<Record<InputMode, number>>) =>
+  Object.fromEntries(Object.entries(o).map(([k, v]) => [k, round2(v as number)])) as Partial<Record<InputMode, number>>;

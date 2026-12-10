@@ -18,6 +18,9 @@ export interface SessionInfo {
 
 export const newSession = (): SessionInfo => ({ pointerType: null, calibrations: [], pauses: {} });
 
+// The session's input: one mode, or "both" for tilt and dragging together.
+export type SessionInput = InputMode | "both";
+
 const mean = (values: number[], digits: number) => {
   if (!values.length) return null;
   const scale = 10 ** digits;
@@ -25,12 +28,22 @@ const mean = (values: number[], digits: number) => {
 };
 const round1 = (v: number) => Math.round(v * 10) / 10;
 
+function totalByInput(list: MazeResult[]) {
+  const total: Partial<Record<InputMode, number>> = {};
+  for (const r of list) {
+    for (const [k, v] of Object.entries(r.input_distance ?? {})) {
+      total[k as InputMode] = Math.round(((total[k as InputMode] ?? 0) + (v as number)) * 100) / 100;
+    }
+  }
+  return total;
+}
+
 export function buildResults(a: {
   results: MazeResult[];
   settings: GameSettings;
   schedule: MazeSpec[];
   seed: number;
-  input: InputMode;
+  input: SessionInput;
   session: SessionInfo;
   sensorStats: SampleStats | null;
   timestamp: number;
@@ -65,7 +78,8 @@ export function buildResults(a: {
         1
       ),
       pauses: a.session.pauses,
-      ...(a.input === "tilt"
+      ...(a.settings.input === "both" ? { input_distance: totalByInput(list) } : {}),
+      ...(a.input === "tilt" || a.input === "both"
         ? {
             sensor: {
               calibrations: a.session.calibrations.map((c) => ({

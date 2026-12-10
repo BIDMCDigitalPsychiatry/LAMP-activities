@@ -7,6 +7,7 @@ import {
   FEEDBACK_MS,
   GameEvent,
   GameState,
+  InputMode,
   MazeResult,
   PauseReason,
   advance,
@@ -26,7 +27,8 @@ import { ScreenTilt, averageTilt, screenTilt } from "../sensors/tiltPointer";
 import { useWakeLock } from "../sensors/useWakeLock";
 import "./MazeGame.css";
 
-export type Mode = "tilt" | "pointer";
+// "both" is tilt, with a finger drag taking over while it touches the screen.
+export type Mode = "tilt" | "pointer" | "both";
 
 interface Props {
   settings: GameSettings;
@@ -134,6 +136,8 @@ export default function MazeGame({ settings, schedule, mode, sensor, sensorStatu
   const [done, setDone] = useState(false);
   const [landscape, setLandscape] = useState(false);
   const running = breakIndex === null && paused === null && !done;
+  const tilts = mode !== "pointer";
+  const drags = mode !== "tilt";
   const runningRef = useRef(running);
   runningRef.current = running;
 
@@ -142,6 +146,7 @@ export default function MazeGame({ settings, schedule, mode, sensor, sensorStatu
   const neutral = useRef<ScreenTilt | null>(null);
   const calibration = useRef<{ since: number; until: number; samples: ScreenTilt[]; reason: Calibration["reason"] } | null>(null);
   const keys = useRef({ left: false, right: false, up: false, down: false });
+  const dragging = useRef(false);
   const callbacks = useRef({ onMaze, onDone });
   callbacks.current = { onMaze, onDone };
   const timeUp = useRef("");
@@ -174,6 +179,7 @@ export default function MazeGame({ settings, schedule, mode, sensor, sensorStatu
       }
       // A calibration in progress starts over on Continue.
       calibration.current = null;
+      dragging.current = false;
       setPaused(reason);
     },
     [session]
@@ -188,14 +194,14 @@ export default function MazeGame({ settings, schedule, mode, sensor, sensorStatu
 
   // Tilt starts the clock once calibrated; pointer and keys start it now.
   const begin = (reason: "maze" | "resume") => {
-    if (mode === "tilt") {
+    if (tilts) {
       calibrate(reason);
       return;
     }
     const now = performance.now();
     go(game.current, now);
     const v = keyboardVelocity(keys.current);
-    if (v.x || v.y) command(game.current, { t: now, kind: "velocity", ...v });
+    if (v.x || v.y) command(game.current, { t: now, kind: "velocity", ...v, source: "keyboard" });
   };
 
   const onStartMaze = () => {
@@ -212,7 +218,7 @@ export default function MazeGame({ settings, schedule, mode, sensor, sensorStatu
   // Pointer input: the ball rolls toward the finger or mouse while it's pressed.
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || mode !== "pointer") return;
+    if (!canvas || !drags) return;
     let active: number | null = null;
     const follow = (e: PointerEvent): Command | null => {
       const maze = game.current.maze;
@@ -222,12 +228,13 @@ export default function MazeGame({ settings, schedule, mode, sensor, sensorStatu
         x: e.clientX - rect.left,
         y: e.clientY - rect.top,
       });
-      return { t: e.timeStamp, kind: "follow", x: p.x, y: p.y };
+      return { t: e.timeStamp, kind: "follow", x: p.x, y: p.y, source: (e.pointerType || "mouse") as InputMode };
     };
     const onDown = (e: PointerEvent) => {
       if (!runningRef.current) return;
       if (!session.current.pointerType) session.current.pointerType = (e.pointerType || "mouse") as SessionInfo["pointerType"];
       active = e.pointerId;
+      dragging.current = true;
       try {
         canvas.setPointerCapture?.(e.pointerId);
       } catch (error) {
@@ -247,6 +254,7 @@ export default function MazeGame({ settings, schedule, mode, sensor, sensorStatu
     const onUp = (e: PointerEvent) => {
       if (e.pointerId !== active) return;
       active = null;
+      dragging.current = false;
       if (runningRef.current) command(game.current, { t: e.timeStamp, kind: "stop" });
     };
     canvas.addEventListener("pointerdown", onDown);
@@ -259,7 +267,7 @@ export default function MazeGame({ settings, schedule, mode, sensor, sensorStatu
       canvas.removeEventListener("pointerup", onUp);
       canvas.removeEventListener("pointercancel", onUp);
     };
-  }, [mode, session]);
+  }, [drags, session]);
 
   // Arrow keys, for computers.
   useEffect(() => {
@@ -274,7 +282,7 @@ export default function MazeGame({ settings, schedule, mode, sensor, sensorStatu
       if (!runningRef.current) return;
       if (!session.current.pointerType) session.current.pointerType = "keyboard";
       const v = keyboardVelocity(keys.current);
-      command(game.current, v.x || v.y ? { t: e.timeStamp, kind: "velocity", ...v } : { t: e.timeStamp, kind: "stop" });
+      command(game.current, v.x || v.y ? { t: e.timeStamp, kind: "velocity", ...v, source: "keyboard" } : { t: e.timeStamp, kind: "stop" });
     };
     window.addEventListener("keydown", onKey);
     window.addEventListener("keyup", onKey);
@@ -311,7 +319,7 @@ export default function MazeGame({ settings, schedule, mode, sensor, sensorStatu
     };
     const onPageHide = () => interrupt("hidden");
     const onOrientation = () => {
-      const sideways = mode === "tilt" && window.innerWidth > window.innerHeight;
+      const sideways = tilts && window.innerWidth > window.innerHeight;
       setLandscape(sideways);
       if (sideways) interrupt("rotated");
     };
@@ -324,14 +332,14 @@ export default function MazeGame({ settings, schedule, mode, sensor, sensorStatu
       window.removeEventListener("pagehide", onPageHide);
       window.removeEventListener("resize", onOrientation);
     };
-  }, [mode, interrupt]);
+  }, [tilts, interrupt]);
 
   useEffect(() => {
     const stopped = sensorStatus === "paused" || sensorStatus === "stalled" || sensorStatus === "unavailable";
-    if (mode === "tilt" && running && stopped) interrupt("sensor");
-  }, [mode, running, sensorStatus, interrupt]);
+    if (tilts && running && stopped) interrupt("sensor");
+  }, [tilts, running, sensorStatus, interrupt]);
 
-  useWakeLock(mode === "tilt" && !done);
+  useWakeLock(tilts && !done);
 
   // The frame loop runs only while a maze is in play.
   useEffect(() => {
@@ -356,21 +364,26 @@ export default function MazeGame({ settings, schedule, mode, sensor, sensorStatu
           }
           continue;
         }
-        if (!neutral.current) continue;
-        command(game.current, { t: s.t, kind: "velocity", ...tiltVelocity(tilt, neutral.current, settings.tilt_sensitivity) });
+        if (!neutral.current || dragging.current) continue;
+        command(game.current, {
+          t: s.t,
+          kind: "velocity",
+          ...tiltVelocity(tilt, neutral.current, settings.tilt_sensitivity),
+          source: "tilt",
+        });
       }
     };
     let frame = 0;
     const loop = () => {
       const now = performance.now();
-      if (mode === "tilt") feedTilt();
+      if (tilts) feedTilt();
       handle(advance(game.current, now, context()));
       draw(ctx, game.current, size.current, now, timeUp.current);
       if (runningRef.current) frame = requestAnimationFrame(loop);
     };
     frame = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(frame);
-  }, [running, mode, sensor, settings, context, handle, session]);
+  }, [running, tilts, sensor, settings, context, handle, session]);
 
   const canContinue = paused === "hidden" || (paused === "rotated" && !landscape) || (paused === "sensor" && sensorStatus === "streaming");
 
@@ -392,9 +405,9 @@ export default function MazeGame({ settings, schedule, mode, sensor, sensorStatu
         <div className="maze-overlay">
           <div className="maze-card">
             <h2>{t("MAZE_TITLE", { number: breakIndex + 1, total: schedule.length })}</h2>
-            {mode === "tilt" && <p className="maze-hint">{t("TILT_CALIBRATE")}</p>}
+            {tilts && <p className="maze-hint">{t("TILT_CALIBRATE")}</p>}
             {mode === "tilt" && <p className="maze-hint">{t("RECENTER_HINT")}</p>}
-            <button className="maze-button" onClick={onStartMaze} disabled={mode === "tilt" && landscape}>
+            <button className="maze-button" onClick={onStartMaze} disabled={tilts && landscape}>
               {t("START")}
             </button>
           </div>
@@ -405,7 +418,7 @@ export default function MazeGame({ settings, schedule, mode, sensor, sensorStatu
           <div className="maze-card">
             <h2>{t("PAUSED")}</h2>
             <p>{paused === "rotated" ? t("PORTRAIT_INSTRUCTION") : paused === "sensor" ? t("PAUSED_SENSOR") : t("PAUSED_HIDDEN")}</p>
-            {mode === "tilt" && <p className="maze-hint">{t("TILT_CALIBRATE_CONTINUE")}</p>}
+            {tilts && <p className="maze-hint">{t("TILT_CALIBRATE_CONTINUE")}</p>}
             <button className="maze-button" onClick={onContinue} disabled={!canContinue}>
               {t("CONTINUE")}
             </button>
