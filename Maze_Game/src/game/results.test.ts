@@ -32,6 +32,7 @@ const base = {
   settings,
   schedule,
   seed: 1001,
+  device: { type: "phone" as const, os: "iOS", os_version: "17.2", screen_width: 390, screen_height: 844 },
   sensorStats: null,
   timestamp: 1700000000000,
   duration: 90000,
@@ -50,6 +51,7 @@ test("summarizes completed and timed-out mazes", () => {
   expect(payload.static_data).toEqual({
     task_version: 2,
     input: "touch",
+    device: base.device,
     settings,
     seed: 1001,
     total_mazes: 3,

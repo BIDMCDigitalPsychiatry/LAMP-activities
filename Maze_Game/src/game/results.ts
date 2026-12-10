@@ -21,6 +21,15 @@ export const newSession = (): SessionInfo => ({ pointerType: null, calibrations:
 // The session's input: one mode, or "both" for tilt and dragging together.
 export type SessionInput = InputMode | "both";
 
+export interface DeviceInfo {
+  type: "phone" | "tablet" | "computer";
+  os: string | null;
+  os_version: string | null;
+  // The screen in CSS pixels, as the browser reports it.
+  screen_width: number;
+  screen_height: number;
+}
+
 const mean = (values: number[], digits: number) => {
   if (!values.length) return null;
   const scale = 10 ** digits;
@@ -44,6 +53,7 @@ export function buildResults(a: {
   schedule: MazeSpec[];
   seed: number;
   input: SessionInput;
+  device: DeviceInfo;
   session: SessionInfo;
   sensorStats: SampleStats | null;
   timestamp: number;
@@ -59,6 +69,7 @@ export function buildResults(a: {
     static_data: {
       task_version: 2,
       input: a.input,
+      device: a.device,
       settings: a.settings,
       seed: a.seed,
       total_mazes: a.schedule.length,

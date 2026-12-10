@@ -157,7 +157,9 @@ export default function MazeGame({ settings, schedule, mode, sensor, sensorStatu
   const handle = useCallback((events: GameEvent[]) => {
     for (const event of events) {
       if (event.kind === "maze") {
-        callbacks.current.onMaze(event.result);
+        const maze = game.current.maze;
+        const cell = maze ? mazeLayout(size.current.width, size.current.height, maze).cell : 0;
+        callbacks.current.onMaze({ ...event.result, cell_px: Math.round(cell * 10) / 10 });
       } else if (event.kind === "break") {
         setBreakIndex(event.index);
         setCurrent(event.index);

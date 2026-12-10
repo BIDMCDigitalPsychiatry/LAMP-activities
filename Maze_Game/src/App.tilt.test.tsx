@@ -144,7 +144,7 @@ test("tilting the phone rolls the ball through the maze", async () => {
 
   expect(posted).toHaveLength(1);
   const { static_data, temporal_slices } = posted[0];
-  expect(static_data).toMatchObject({ input: "tilt", mazes_completed: 1, pauses: {} });
+  expect(static_data).toMatchObject({ input: "tilt", mazes_completed: 1, pauses: {}, device: { type: "phone" } });
   expect(static_data.input_distance).toBeUndefined();
   expect(static_data.sensor.calibrations).toEqual([expect.objectContaining({ reason: "maze", x: 0, y: 30 })]);
   expect(static_data.sensor.samples).toBeGreaterThan(50);

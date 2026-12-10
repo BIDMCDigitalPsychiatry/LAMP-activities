@@ -110,6 +110,8 @@ test("drags the ball through a maze with the mouse and sends the results", async
   expect(result.temporal_slices).toHaveLength(1);
   expect(result.temporal_slices[0]).toMatchObject({ item: 0, level: 1, type: true, cols: 4, rows: 6, seed: maze.seed });
   expect(result.temporal_slices[0].value).toBeGreaterThan(0);
+  expect(result.temporal_slices[0].cell_px).toBeCloseTo(L.cell, 1);
+  expect(result.static_data.device).toMatchObject({ type: "computer" });
   expect(container.textContent).toContain("You reached the goal in 1 of 1 mazes.");
 }, 20000);
 

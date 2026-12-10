@@ -44,6 +44,8 @@ export interface MazeResult extends MazeStats {
   pauses: number;
   // Only with the "both" input setting: cells rolled under each input
   input_distance?: Partial<Record<InputMode, number>>;
+  // Size of a cell on screen, in CSS pixels. Added by the game screen.
+  cell_px?: number;
   timed_out?: true;
   path?: number[][];
 }

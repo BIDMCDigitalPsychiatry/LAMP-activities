@@ -4,12 +4,12 @@ import ArrowBackIcon from "@material-ui/icons/ArrowBack";
 import ArrowForwardIcon from "@material-ui/icons/ArrowForward";
 import RefreshIcon from "@material-ui/icons/Refresh";
 import { useTranslation } from "react-i18next";
-import { isMobile } from "react-device-detect";
+import { isMobile, isTablet, osName, osVersion } from "react-device-detect";
 import "./i18n";
 import MazeGame, { Mode } from "./components/MazeGame";
 import MazeArt from "./components/MazeArt";
 import { MazeResult } from "./game/engine";
-import { SessionInput, buildResults, newSession } from "./game/results";
+import { DeviceInfo, SessionInput, buildResults, newSession } from "./game/results";
 import { SET_SEEDS, buildSchedule, normalizeSettings } from "./game/settings";
 import { randomSeed } from "./game/random";
 import { useMotionSensor } from "./sensors/useMotionSensor";
@@ -74,6 +74,14 @@ const useStyles = makeStyles((theme) => ({
 
 type Screen = "intro" | "instructions" | "game" | "end";
 
+const deviceInfo = (): DeviceInfo => ({
+  type: isTablet ? "tablet" : isMobile ? "phone" : "computer",
+  os: osName || null,
+  os_version: osVersion || null,
+  screen_width: window.screen?.width ?? 0,
+  screen_height: window.screen?.height ?? 0,
+});
+
 export default function App({ data }: { data: any }) {
   const classes = useStyles();
   const { t } = useTranslation();
@@ -103,6 +111,7 @@ export default function App({ data }: { data: any }) {
       schedule,
       seed,
       input: inputMode(),
+      device: deviceInfo(),
       session: session.current,
       sensorStats: mode !== "pointer" ? sensor.source.stats("orientation") : null,
       timestamp: Date.now(),
