@@ -93,6 +93,7 @@ test("records each position and measures the tremor", async () => {
   expect(container.textContent).toContain("Left hand");
   click("Next");
   expect(container.textContent).toContain("Hand in your lap");
+  expect(container.querySelector('svg[data-position="in_lap"]')).toBeTruthy();
   click("Start");
   await wait(RECORDING_MS);
   expect(container.textContent).toContain("Touch your nose");

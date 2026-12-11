@@ -20,7 +20,7 @@ The defaults are `in_lap`, `at_shoulder` and `touch_nose`, one of each tremor ty
 
 1. The participant reads the instructions and, on iPhones, allows motion access. On a computer, or a phone without motion sensors, the activity asks them to use a phone with motion sensors instead.
 2. For each hand, a card says which hand to hold the phone in. A participant who can't use that hand can tap "I can't use this hand", which skips all of that hand's recordings.
-3. For each position, a card explains it. After the participant taps Start (with the other hand), a 5-second countdown gives them time to get into position, with a short tick each second.
+3. For each position, a card explains it, with a picture of the position. The picture is mirrored for the right hand, so the arm holding the phone is on the same side as the participant's. After the participant taps Start (with the other hand), a 5-second countdown gives them time to get into position, with a short tick each second.
 4. A tone marks the start of the recording, and two tones mark the end, so the participant doesn't need to see the screen. Android phones also vibrate. Tones may be silent if the phone's volume is off.
 
 With both hands, `hand_order` decides which hand goes first. `"random"` (the default, as in ResearchKit) tosses a coin per session; `static_data.hands` records the order used.

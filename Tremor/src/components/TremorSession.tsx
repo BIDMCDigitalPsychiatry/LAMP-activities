@@ -6,6 +6,7 @@ import { toRecording } from "../game/recording";
 import { InterruptReason, RecordingResult, recordingResult, skippedResult } from "../game/results";
 import { COUNTDOWN_MS, SETTLE_MS } from "../game/timing";
 import { cues, unlockAudio } from "./cues";
+import PositionArt from "./PositionArt";
 import "./TremorSession.css";
 
 type Phase = "hand" | "ready" | "countdown" | "recording" | "interrupted";
@@ -153,6 +154,7 @@ export default function TremorSession({ plan, settings, sensor, sensorStatus, on
       {phase === "ready" && (
         <div className="tremor-card">
           <h2>{t(`POSITION_${planned.position.toUpperCase()}_TITLE`)}</h2>
+          <PositionArt position={planned.position} hand={planned.hand} label={t(`POSITION_${planned.position.toUpperCase()}_TITLE`)} />
           <p>{t(`POSITION_${planned.position.toUpperCase()}`)}</p>
           <p className="tremor-hint">{t("TASK_HINT", { seconds: settings.duration_s })}</p>
           <button className="tremor-button" onClick={begin}>

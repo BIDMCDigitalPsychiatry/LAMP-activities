@@ -81,3 +81,10 @@
   width: 180px;
   height: 180px;
 }
+
+.tremor-position-art {
+  width: 200px;
+  max-width: 70%;
+  height: auto;
+  margin: 4px 0;
+}
