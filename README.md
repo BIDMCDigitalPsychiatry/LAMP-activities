@@ -97,8 +97,24 @@ parent.postMessage(JSON.stringify({
 
 ### CI/CD
 
-- Push to `master` triggers GitHub Actions (`build.yml`) which runs `build.sh` and deploys to the `dist` branch via GitHub Pages
-- Releases are tagged and pushed to the `latest` branch
+- **Every pull request** builds all activities (`build.yml`) without deploying, so a broken activity shows up before merge. One failing activity fails the build.
+- **A merge to `master`** builds all activities again and deploys them to the `dist` branch, which the dev dashboard loads. If several merges land close together, only the newest build deploys.
+- **The staging and production dashboards** load activities from the `latest` tag, which only moves when someone runs **Promote to production** (`promote.yml`).
+
+The build installs each activity's exact locked versions (`npm ci`) without running packages' install scripts, with a token that can't write to the repository. Only the separate deploy job, which installs nothing, can push to `dist`.
+
+### Releasing to production
+
+1. Merge to `master` and wait for the "Build Activities" run to deploy.
+2. Test on the dev dashboard (its footer shows `dev`).
+3. Copy the full SHA of the `dist` commit you tested. Each `dist` commit's message names the `master` commit it was built from.
+4. In the Actions tab, run **Promote to production** from `master` with that SHA and notes listing the activities that changed.
+5. Once a reviewer approves, the workflow moves `latest` to that commit and records a GitHub Release.
+6. Tell researchers with active studies which activities changed.
+
+To roll back, promote an earlier `dist` commit. Don't create releases in the GitHub UI; only Promote records them.
+
+One-time setup for a repository admin: under Settings → Environments, create a `production` environment with required reviewers, and limit its deployment branches to `master`. Without it, Promote runs with no approval.
 
 ### How the dashboard loads activities
 
