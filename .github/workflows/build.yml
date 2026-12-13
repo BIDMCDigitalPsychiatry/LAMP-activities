@@ -2,6 +2,7 @@ name: Build Activities
 on:
   push:
     branches: [master]
+  pull_request:
 permissions:
   contents: read
 concurrency:
@@ -25,6 +26,7 @@ jobs:
           path: dist
           retention-days: 7
   deploy:
+    if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-latest
     permissions:
