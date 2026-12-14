@@ -1,0 +1,56 @@
+name: Promote to production
+on:
+  workflow_dispatch:
+    inputs:
+      dist_commit:
+        description: Full SHA of the dist commit you tested on the dev dashboard
+        required: true
+        type: string
+      notes:
+        description: Release notes, listing the activities that changed
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: promote
+  cancel-in-progress: false
+jobs:
+  promote:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@0717577d45739eb3c851188b29f50ed6c0b2194e # v2.8.0
+        with:
+          ref: dist
+          fetch-depth: 0
+      - name: Check the commit is on dist
+        env:
+          COMMIT: ${{ inputs.dist_commit }}
+        run: |
+          if ! [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Give the full 40-character commit SHA."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$COMMIT" HEAD; then
+            echo "$COMMIT isn't on the dist branch."
+            exit 1
+          fi
+      - name: Move latest and record the release
+        env:
+          COMMIT: ${{ inputs.dist_commit }}
+          NOTES: ${{ inputs.notes }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          name=$(date -u +%Y.%m.%d)
+          if git ls-remote --exit-code --tags origin "refs/tags/$name" > /dev/null; then
+            name="$name.$(date -u +%H%M)"
+          fi
+          git config user.name gh-actions
+          git config user.email actions@github.com
+          git tag -a -f latest -m latest "$COMMIT"
+          git push --force origin refs/tags/latest
+          gh release create "$name" --target "$COMMIT" --title "$name" --notes "$NOTES"
