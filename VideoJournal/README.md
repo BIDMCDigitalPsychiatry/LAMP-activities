@@ -15,11 +15,11 @@ React-based LAMP activity for recording video and uploading to AWS S3 via multip
 
 Activity settings can include:
 
-- `maxDuration` (number, seconds, default 60)
-- `resolution`: "360p" | "480p" | "720p" | "1080p" (default "720p")
-- `maxBitrate` (string, e.g. "2Mbps")
+- `maxDurationInSec` (number, seconds, default 60)
+- `resolution` (number, height in pixels, e.g. 360 | 480 | 720 | 1080, default 720)
+- `maxBitrateMbps` (number, Mbps, e.g. 2, default 2)
 - `frameRate` (number, default 30)
-- `captureMetadata` (boolean, default true)
+- `metadataCapture` (boolean, default true)
 
 ## Backend API
 

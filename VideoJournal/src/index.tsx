@@ -10,7 +10,7 @@ import React from "react";
 import { createRoot, type Root } from "react-dom/client";
 import App from "./App";
 import "./index.css";
-import { getMessageParticipantId, type ActivityMessageData } from "./types/activityTypes";
+import { type ActivityMessageData } from "./types/activityTypes";
 
 function init(): void {
   const rootEl = document.getElementById("root");

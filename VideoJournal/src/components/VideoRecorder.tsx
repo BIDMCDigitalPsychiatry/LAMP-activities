@@ -37,7 +37,7 @@ export function VideoRecorder({ config, data, onBack }: VideoRecorderProps): Rea
   const uploadAuthorization = getMessageUploadAuthorization(data);
   const isFavorite = getMessageIsFavorite(data);
   const captureMetadata = config.metadataCapture !== false;
-  const maxDuration = Math.max(1, config.maxDuration ?? 60);
+  const maxDuration = Math.max(1, config.maxDurationInSec ?? 60);
 
   const recorder = useVideoRecorder(config);
   const upload = useMultipartUpload();

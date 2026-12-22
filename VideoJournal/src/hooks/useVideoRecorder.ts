@@ -6,20 +6,16 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import type { ActivityConfig, ResolutionConstraints } from "../types/activityTypes";
 
-const RESOLUTION_MAP: Record<string, ResolutionConstraints> = {
-  "360p": { width: 640, height: 360 },
-  "480p": { width: 854, height: 480 },
-  "720p": { width: 1280, height: 720 },
-  "1080p": { width: 1920, height: 1080 },
+const RESOLUTION_MAP: Record<number, ResolutionConstraints> = {
+  360: { width: 640, height: 360 },
+  480: { width: 854, height: 480 },
+  720: { width: 1280, height: 720 },
+  1080: { width: 1920, height: 1080 },
 };
 
-function parseBitrate(str: string): number | undefined {
-  if (!str) return undefined;
-  const m = str.match(/^(\d+(?:\.\d+)?)\s*Mbps$/i);
-  if (m) return Math.floor(parseFloat(m[1]) * 1024 * 1024);
-  const m2 = str.match(/^(\d+)\s*kbps$/i);
-  if (m2) return parseInt(m2[1], 10) * 1024;
-  return undefined;
+/** Convert Mbps (e.g. 2) to bits per second for MediaRecorder. */
+function mbpsToBitsPerSecond(mbps: number): number {
+  return Math.floor(mbps * 1024 * 1024);
 }
 
 export interface UseVideoRecorderState {
@@ -54,11 +50,15 @@ export function useVideoRecorder(config: ActivityConfig = {}): UseVideoRecorderR
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const maxDuration = Math.max(1, config.maxDuration ?? 60);
-  const resolution = config.resolution ?? "720p";
-  const constraints = RESOLUTION_MAP[resolution] ?? RESOLUTION_MAP["720p"];
+  const maxDuration = Math.max(1, config.maxDurationInSec ?? 60);
+  const resolution = config.resolution ?? 720;
+  const constraints = RESOLUTION_MAP[resolution] ?? RESOLUTION_MAP[720];
   const frameRate = Math.min(30, Math.max(1, config.frameRate ?? 30));
-  const bitrate = parseBitrate(config.maxBitrate ?? "2Mbps") ?? 2 * 1024 * 1024;
+  const bitrateMbps =
+    typeof config.maxBitrateMbps === "number" && Number.isFinite(config.maxBitrateMbps) && config.maxBitrateMbps > 0
+      ? config.maxBitrateMbps
+      : 2;
+  const bitrate = mbpsToBitsPerSecond(bitrateMbps);
 
   useEffect(() => {
     const onOnline = (): void => {

@@ -2,12 +2,13 @@ import { getUploadApiUrlFromEnv, getUploadAuthCredentialFromEnv } from "../confi
 
 /**
  * Activity settings from LAMP dashboard (activity.settings).
- * Matches dashboard payload: maxDuration, resolution, maxBitrate, frameRate, metadataCapture.
+ * Matches dashboard payload: maxDurationInSec, resolution, maxBitrateMbps, frameRate, metadataCapture.
+ * `resolution` is a height in pixels (e.g. 720). `maxBitrateMbps` is a number in Mbps (e.g. 2).
  */
 export interface ActivityConfig {
-  maxDuration?: number;
-  resolution?: string;
-  maxBitrate?: string;
+  maxDurationInSec?: number;
+  resolution?: number;
+  maxBitrateMbps?: number;
   frameRate?: number;
   /** When true, extract and submit duration, resolution, fileSize, timestamp (default: true) */
   metadataCapture?: boolean;

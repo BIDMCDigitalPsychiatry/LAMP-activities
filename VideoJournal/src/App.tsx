@@ -24,16 +24,16 @@ export interface AppProps {
 /**
  * Build activity config from LAMP message data.
  * Settings come from data.activity.settings (or data.settings when activity is the root).
- * Matches dashboard payload: { maxDuration, resolution, maxBitrate, frameRate, metadataCapture }.
+ * Matches dashboard payload: { maxDurationInSec, resolution, maxBitrateMbps, frameRate, metadataCapture }.
  */
 function getConfig(data: ActivityMessageData | null | undefined): ActivityConfig {
   const activity = data?.activity ?? (data as ActivityMessageActivity | undefined);
   const settings: Partial<ActivityConfig> = activity?.settings ?? {};
   return {
     participantId: data?.participantId ?? "",
-    maxDuration: typeof settings.maxDuration === "number" ? settings.maxDuration : 60,
-    resolution: settings.resolution ?? "720p",
-    maxBitrate: settings.maxBitrate ?? "2Mbps",
+    maxDurationInSec: typeof settings.maxDurationInSec === "number" ? settings.maxDurationInSec : 60,
+    resolution: typeof settings.resolution === "number" ? settings.resolution : 720,
+    maxBitrateMbps: typeof settings.maxBitrateMbps === "number" ? settings.maxBitrateMbps : 2,
     frameRate: typeof settings.frameRate === "number" ? settings.frameRate : 30,
     metadataCapture: settings.metadataCapture !== false,
     language: data?.configuration?.language ?? settings.language,

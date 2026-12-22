@@ -6,47 +6,33 @@
 
 import type { ActivityConfig, VideoMetadata } from "../types/activityTypes";
 
-/** Common dashboard labels → pixel dimensions (width × height). */
-const RESOLUTION_TO_DIMS: Record<string, { width: number; height: number }> = {
-  "240p": { width: 426, height: 240 },
-  "360p": { width: 640, height: 360 },
-  "480p": { width: 854, height: 480 },
-  "540p": { width: 960, height: 540 },
-  "720p": { width: 1280, height: 720 },
-  "1080p": { width: 1920, height: 1080 },
-  "1440p": { width: 2560, height: 1440 },
-  "2160p": { width: 3840, height: 2160 },
-  "4k": { width: 3840, height: 2160 },
+/** Common dashboard heights (px) → pixel dimensions (width × height). */
+const RESOLUTION_TO_DIMS: Record<number, { width: number; height: number }> = {
+  240: { width: 426, height: 240 },
+  360: { width: 640, height: 360 },
+  480: { width: 854, height: 480 },
+  540: { width: 960, height: 540 },
+  720: { width: 1280, height: 720 },
+  1080: { width: 1920, height: 1080 },
+  1440: { width: 2560, height: 1440 },
+  2160: { width: 3840, height: 2160 },
 };
 
-function parseResolutionLabel(resolution: string | undefined): { width?: number; height?: number } {
-  if (!resolution || typeof resolution !== "string") return {};
-  const trimmed = resolution.trim().toLowerCase();
-  const fromLabel = RESOLUTION_TO_DIMS[trimmed];
+function parseResolutionHeight(resolution: number | undefined): { width?: number; height?: number } {
+  if (typeof resolution !== "number" || !Number.isFinite(resolution) || resolution <= 0) return {};
+  const fromLabel = RESOLUTION_TO_DIMS[resolution];
   if (fromLabel) return fromLabel;
-  const wxh = /^(\d+)\s*[x×]\s*(\d+)$/i.exec(trimmed);
-  if (wxh) {
-    return { width: parseInt(wxh[1], 10), height: parseInt(wxh[2], 10) };
-  }
-  return {};
+  return { width: Math.round((resolution * 16) / 9), height: resolution };
 }
 
 /**
- * Target bitrate in bits per second (matches typical API samples, e.g. 6_000_000 for 6 Mbps).
+ * Target bitrate in bits per second from Mbps (matches typical API samples, e.g. 6_000_000 for 6 Mbps).
  */
-export function parseBitrateToBps(maxBitrate: string | undefined): number | undefined {
-  if (!maxBitrate || typeof maxBitrate !== "string") return undefined;
-  const s = maxBitrate.trim();
-  if (!s) return undefined;
-  const mbps = /^(\d+(?:\.\d+)?)\s*Mbps?$/i.exec(s);
-  if (mbps) return Math.round(parseFloat(mbps[1]) * 1_000_000);
-  const kbps = /^(\d+(?:\.\d+)?)\s*[kK]bps$/i.exec(s);
-  if (kbps) return Math.round(parseFloat(kbps[1]) * 1_000);
-  if (/^\d+$/.test(s)) {
-    const n = parseInt(s, 10);
-    return Number.isFinite(n) ? n : undefined;
+export function parseBitrateToBps(maxBitrateMbps: number | undefined): number | undefined {
+  if (typeof maxBitrateMbps !== "number" || !Number.isFinite(maxBitrateMbps) || maxBitrateMbps <= 0) {
+    return undefined;
   }
-  return undefined;
+  return Math.round(maxBitrateMbps * 1_000_000);
 }
 
 function inferCodecFromMime(mime: string): string | undefined {
@@ -86,7 +72,7 @@ export type UploadInitApiMetadata = {
 };
 
 /**
- * Prefer measured width/height from the blob; fall back to activity resolution label / WxH.
+ * Prefer measured width/height from the blob; fall back to activity resolution height.
  */
 export function buildUploadInitMetadata(input: BuildUploadInitMetadataInput): UploadInitApiMetadata {
   const { config, contentType, fileSizeBytes, extracted, recorderDurationSeconds } = input;
@@ -96,7 +82,7 @@ export function buildUploadInitMetadata(input: BuildUploadInitMetadataInput): Up
       ? extracted.duration
       : Math.max(0, recorderDurationSeconds);
 
-  const fromConfigDims = parseResolutionLabel(config.resolution);
+  const fromConfigDims = parseResolutionHeight(config.resolution);
   const width =
     extracted && extracted.width && extracted.width > 0 ? extracted.width : fromConfigDims.width;
   const height =
@@ -105,7 +91,7 @@ export function buildUploadInitMetadata(input: BuildUploadInitMetadataInput): Up
   const bitrate =
     extracted && typeof extracted.bitrate === "number" && Number.isFinite(extracted.bitrate)
       ? extracted.bitrate
-      : parseBitrateToBps(config.maxBitrate);
+      : parseBitrateToBps(config.maxBitrateMbps);
   const codec =
     extracted && typeof extracted.codec === "string" && extracted.codec.trim()
       ? extracted.codec.trim()
